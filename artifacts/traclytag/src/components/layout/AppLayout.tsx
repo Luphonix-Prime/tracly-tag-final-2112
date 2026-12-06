@@ -3,20 +3,24 @@ import { Link, useLocation } from "wouter";
 import { useGetCurrentUser, useLogout, getGetCurrentUserQueryKey, customFetch } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "./ThemeToggle";
 import { useMappingCodeVisibility } from "@/hooks/use-mapping-code-visibility";
+import "@/styles/ari-v2.css";
 import { 
   LayoutDashboard, Building2, Briefcase, Users, Package, MapPin, 
   Layers, QrCode, FileText, PackageCheck, BarChart3, ListOrdered, LogOut, Menu,
   Link as LinkIcon, ScanBarcode, Settings, HelpCircle, Lock, Copy, User, Terminal, Eye, UserCheck,
-  Search, Bell, Plus
+  Search, Bell, Plus, PanelLeft
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from "@/components/ui/sheet";
+
+// Old /reports-only header (Overview/Deployments/Health tabs, "Search terminal", alerts bell, static avatar) was decoration. Kept, hidden.
+const SHOW_OLD_REPORTS_HEADER = false;
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { data: user } = useGetCurrentUser();
@@ -63,6 +67,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (!user) return null;
 
+  // Pages already rebuilt in the v2 design render their own scroll area + page header inside the sheet.
+  const isV2Page = location === "/products" || location.startsWith("/products/") || location.startsWith("/production/batches") || location.startsWith("/production/codes") || location === "/mapping-code" || location === "/customer-scan" || location.startsWith("/reports") || location === "/profile" || location === "/settings";
+
   const isMaster = user.role === "master" || user.role === "super_master";
   const isMasterOrAdmin = isMaster || user.role === "admin";
   const currentPlan = isMaster ? "enterprise" : (user as any).subscriptionPlan || "free";
@@ -108,7 +115,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       { title: "Companies", href: "/companies", icon: Building2, module: "companies" },
       { title: "Marketed By", href: "/marketed-by", icon: Briefcase, module: "companies" },
     ] : []),
-    { title: "Users", href: "/users", icon: Users, module: "users" },
+    // Owner 2026-11-28: only Super Master, Master and Admin manage users (API enforces it too)
+    ...(isMasterOrAdmin ? [{ title: "Users", href: "/users", icon: Users, module: "users" }] : []),
     { title: "Locations", href: "/locations", icon: MapPin, module: "locations" },
     { title: "Profile", href: "/profile", icon: User },
     { title: "Settings", href: "/settings", icon: Settings },
@@ -124,86 +132,108 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="relative min-h-screen md:h-screen md:overflow-hidden bg-background flex flex-col md:flex-row">
-      <aside className={cn(
-        "border-r border-white/10 bg-midnight-navy text-white flex-shrink-0 flex flex-col hidden md:flex transition-all duration-300 ease-in-out",
-        isCollapsed ? "w-20" : "w-64"
-      )}>
-        <div className="h-14 border-b border-white/10 flex items-center px-4 justify-between overflow-hidden">
-          <div className="flex items-center gap-2 w-full justify-center md:justify-start">
-            <img 
-              src={isCollapsed ? "/logo-icon.png" : "/logo.png"} 
-              alt="Logo" 
-              className={cn("object-contain transition-all duration-300", isCollapsed ? "h-7 w-7" : "h-7")} 
-            />
-          </div>
-          {!isCollapsed && <span className="text-[10px] text-white/40 font-mono">v2.4</span>}
+    <div className={cn("ari-v2 relative min-h-screen md:h-screen md:overflow-hidden flex flex-col md:flex-row", isCollapsed && "collapsed")}>
+      {/* Desktop sidebar — App frame v2 (presentation only: same items, order, icons, role/module/plan rules, collapse). */}
+      <aside className="sb hidden md:flex flex-col" aria-label="Main navigation">
+        <div className="sb-top">
+          <img src="/ariontra-logo.png" alt="ARIONTRA" className="full" />
+          <img
+            src="/ariontra-symbol.png"
+            alt="ARIONTRA"
+            className="sym"
+            onClick={isCollapsed ? toggleSidebar : undefined}
+            title={isCollapsed ? "Expand sidebar" : undefined}
+          />
+          <button type="button" className="sb-tg" onClick={toggleSidebar} title="Collapse sidebar" aria-label="Collapse sidebar">
+            <PanelLeft />
+          </button>
+          {/* Version tag hidden in redesign: {!isCollapsed && <span className="ari-ver">v2.4</span>} */}
         </div>
-        <div className="p-3 flex-1 overflow-y-auto space-y-6">
-          <div className="space-y-3">
-            <div className="space-y-1">
-              {navigation.map((item, i) => {
-                const isActive = location === item.href || location.startsWith(item.href + "/");
-                const required = getRequiredPlan(item.href);
-                const allowed = isPlanSufficient(required, currentPlan) || userModules.includes(item.module);
 
-                if (!allowed) {
-                  return (
-                    <button
-                      key={i}
-                      onClick={() => {
-                        setRequiredTier(required);
-                        setUpgradeModalOpen(true);
-                      }}
-                      className={cn(
-                        "w-full flex items-center rounded-lg text-sm font-medium transition-all duration-200 text-white/40 hover:bg-white/5 cursor-pointer",
-                        isCollapsed ? "justify-center p-2.5 mx-auto w-10 h-10" : "px-4 py-2.5 gap-3 justify-between"
-                      )}
-                      title={isCollapsed ? `${item.title} (Requires ${required.toUpperCase()})` : undefined}
-                    >
-                      <div className="flex items-center gap-3">
-                        <item.icon className="h-4 w-4 shrink-0" />
-                        {!isCollapsed && <span>{item.title}</span>}
-                      </div>
-                      {!isCollapsed && <Lock className="h-3.5 w-3.5 text-amber-500/80 shrink-0" />}
-                    </button>
-                  );
-                }
-
-                return (
-                  <Link key={i} href={item.href} className={cn(
-                    "flex items-center rounded-lg text-sm font-medium transition-all duration-200",
-                    isCollapsed ? "justify-center p-2.5 mx-auto w-10 h-10" : "px-4 py-2.5 gap-3",
-                    isActive ? "bg-safety-blue text-white shadow-lg shadow-safety-blue/20" : "text-white/70 hover:bg-white/5 hover:text-white"
-                  )} title={isCollapsed ? item.title : undefined}>
-                    <item.icon className="h-4 w-4 shrink-0" />
-                    {!isCollapsed && <span>{item.title}</span>}
-                  </Link>
-                );
-              })}
-            </div>
-            
-            <div className="pt-2 border-t border-white/10 space-y-1">
-              {bottomNavigation.map((item, i) => {
-                const isActive = location === item.href || location.startsWith(item.href + "/");
-                return (
-                  <Link key={i} href={item.href} className={cn(
-                    "flex items-center rounded-lg text-sm font-medium transition-all duration-200",
-                    isCollapsed ? "justify-center p-2.5 mx-auto w-10 h-10" : "px-4 py-2.5 gap-3",
-                    isActive ? "bg-safety-blue text-white shadow-lg shadow-safety-blue/20" : "text-white/70 hover:bg-white/5 hover:text-white"
-                  )} title={isCollapsed ? item.title : undefined}>
-                    <item.icon className="h-4 w-4 shrink-0" />
-                    {!isCollapsed && <span>{item.title}</span>}
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
+        {/* Workspace block — same text the old top header showed ("Company: …" / "Global Admin") */}
+        <div className="ws" title={user.companyName ? `Company: ${user.companyName}` : "Global Admin"}>
+          <span className="wi">{user.companyName ? user.companyName.substring(0, 2).toUpperCase() : "GA"}</span>
+          <span className="wt">
+            <small>{user.companyName ? "Company" : "Workspace"}</small>
+            <b>{user.companyName ? user.companyName : "Global Admin"}</b>
+          </span>
         </div>
-        
+
+        <nav className="nav">
+          <div className="list">
+            {navigation.map((item, i) => {
+              const isActive = location === item.href || location.startsWith(item.href + "/");
+              const required = getRequiredPlan(item.href);
+              const allowed = isPlanSufficient(required, currentPlan) || userModules.includes(item.module);
+
+              if (!allowed) {
+                return (
+                  <button
+                    key={i}
+                    onClick={() => {
+                      setRequiredTier(required);
+                      setUpgradeModalOpen(true);
+                    }}
+                    className="ni locked"
+                    title={isCollapsed ? `${item.title} (Requires ${required.toUpperCase()})` : undefined}
+                  >
+                    <item.icon />
+                    <span className="lbl">{item.title}</span>
+                    {!isCollapsed && <Lock className="lk" />}
+                  </button>
+                );
+              }
+
+              return (
+                <Link
+                  key={i}
+                  href={item.href}
+                  className={cn("ni", isActive && "on")}
+                  aria-current={isActive ? "page" : undefined}
+                  title={isCollapsed ? item.title : undefined}
+                >
+                  <item.icon />
+                  <span className="lbl">{item.title}</span>
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="list">
+            {bottomNavigation.map((item, i) => {
+              const isActive = location === item.href || location.startsWith(item.href + "/");
+              return (
+                <Link
+                  key={i}
+                  href={item.href}
+                  className={cn("ni", isActive && "on")}
+                  aria-current={isActive ? "page" : undefined}
+                  title={isCollapsed ? item.title : undefined}
+                >
+                  <item.icon />
+                  <span className="lbl">{item.title}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* User block — moved here from the old top header (same profile link + logout) */}
+        <div className="me">
+          <Link href="/profile" className="me-l" title={isCollapsed ? user.username : "Open profile"}>
+            <span className="av">{user.username.substring(0, 2).toUpperCase()}</span>
+            <span className="mt">
+              <b>{user.username}</b>
+              <span>{user.role === "client_admin" ? "manager" : user.role.replace("_", " ")}</span>
+            </span>
+          </Link>
+          <button type="button" className="lo" onClick={handleLogout} title="Log out" aria-label="Log out">
+            <LogOut />
+          </button>
+        </div>
       </aside>
 
-      <main className="flex-1 flex flex-col min-w-0 bg-slate-50/50 dark:bg-slate-950/20">
+      <div className="main-m">
         {user.isImpersonating && (
           <div className="bg-amber-500 text-slate-950 px-6 py-2.5 flex flex-wrap items-center justify-between shadow-md text-xs font-bold font-sans gap-2 border-b border-amber-600 sticky top-0 z-30">
             <div className="flex items-center gap-2.5">
@@ -224,13 +254,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </Button>
           </div>
         )}
-        <header className="h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-6 sticky top-0 z-10 shadow-sm">
+        {/* Top header: mobile only. (Was also shown on desktop for /reports; its controls were decoration — see SHOW_OLD_REPORTS_HEADER.) Workspace + user moved to the sidebar. */}
+        <header className={cn("h-14 border-b border-slate-200 bg-white items-center justify-between px-6 sticky top-0 z-10 shadow-sm", SHOW_OLD_REPORTS_HEADER && location.startsWith("/reports") ? "flex" : "flex md:hidden")}>
           <div className="flex items-center gap-4">
             <Button
               variant="ghost"
               size="icon"
               onClick={toggleSidebar}
-              className="h-8 w-8 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hidden md:flex cursor-pointer"
+              className="h-8 w-8 text-slate-500 hover:text-slate-700 hidden cursor-pointer"
             >
               <Menu className="h-4 w-4" />
             </Button>
@@ -319,7 +350,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </Sheet>
               <img src="/logo.png" alt="Logo" className="h-6 object-contain ml-1" />
             </div>
-            {location.startsWith("/reports") ? (
+            {SHOW_OLD_REPORTS_HEADER && location.startsWith("/reports") ? (
               <div className="flex items-center gap-3">
                 <span className="text-base font-bold text-slate-900 dark:text-white">Reports</span>
                 <span className="text-slate-300 dark:text-slate-700">|</span>
@@ -336,7 +367,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             )}
           </div>
 
-          {location.startsWith("/reports") && (
+          {SHOW_OLD_REPORTS_HEADER && location.startsWith("/reports") && (
             <div className="hidden md:flex items-center gap-2 px-3.5 py-1.5 bg-slate-100/90 dark:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700 w-64 lg:w-80 shadow-inner">
               <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
               <input
@@ -348,7 +379,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           )}
 
           <div className="flex items-center gap-3 ml-auto">
-            {location.startsWith("/reports") ? (
+            {SHOW_OLD_REPORTS_HEADER && location.startsWith("/reports") ? (
               <>
                 <button 
                   onClick={() => toast({ title: "Notifications", description: "Terminal alerts & GS1 scan exceptions" })}
@@ -369,11 +400,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   alt="User Avatar"
                   className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 object-cover shadow-sm"
                 />
-                <ThemeToggle />
               </>
             ) : (
               <>
-                <ThemeToggle />
                 <div className="flex items-center gap-3 border-l pl-4 border-slate-200 dark:border-slate-800">
                   <Link href="/profile" className="flex items-center gap-3 hover:opacity-80 transition-opacity cursor-pointer">
                     <div className="flex flex-col items-end">
@@ -395,12 +424,20 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             )}
           </div>
         </header>
-        <div className="flex-1 p-6 md:p-8 overflow-y-auto">
-          <div className={cn("mx-auto", location.startsWith("/reports") ? "max-w-7xl" : "max-w-6xl")}>
-            {children}
-          </div>
+        <div className="main">
+          <main className="sheet">
+            {isV2Page ? (
+              children
+            ) : (
+              <div className="sheet-sc legacy">
+                <div className={cn("mx-auto", location.startsWith("/reports") ? "max-w-7xl" : "max-w-6xl")}>
+                  {children}
+                </div>
+              </div>
+            )}
+          </main>
         </div>
-      </main>
+      </div>
 
       <Dialog open={upgradeModalOpen} onOpenChange={setUpgradeModalOpen}>
         <DialogContent className="sm:max-w-[420px] bg-slate-900 border border-slate-800 text-white font-sans p-6 rounded-2xl shadow-2xl">

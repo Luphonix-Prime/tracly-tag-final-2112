@@ -1,0 +1,830 @@
+# ARIONTRA Admin Panel: UI Redesign Log
+
+This file is the single place to see what the UI redesign has changed, what is still pending, and what other teams need to decide or do. **Update it with every push to `ui-redesign`.**
+
+- **Branch:** `ui-redesign`. `main` is the untouched baseline. Nothing is merged or deployed.
+- **Scope (project rule):** UI/UX only. No backend, API, database or business-logic changes, no new modules, no removal of functionality. Any exception is listed under "Scope exceptions" below with the owner's approval.
+- **Frontend:** `artifacts/traclytag` (React 19, Vite, Tailwind v4, shadcn/Radix).
+- **Locked design reference:** https://claude.ai/artifact/WK4VEPRt2yF2z2L6BtW651
+
+---
+
+## 1. Status by screen
+
+| Screen | Design | Approved | In code (branch) | Tested locally |
+|---|---|---|---|---|
+| Login: Sign In | ✅ | ✅ | ✅ `defe463` | ⏳ not yet |
+| Login: Company Registration | ✅ | ✅ | ✅ `defe463` | ⏳ not yet |
+| Login: OTP / Security Code | ✅ [preview](https://claude.ai/artifact/X1S1SgusepUgw5Gg3aq24R) | ✅ | ✅ `aa67c62` | ⏳ not yet |
+| Forgot Password popup + Reset Password page | ✅ [preview](https://claude.ai/artifact/9uzdSL9XgrwvKKf5pnYDvC) | ✅ | ✅ `3ecc898` | ⏳ not yet |
+| Passkey popup + Device Code drawer | ✅ [preview](https://claude.ai/artifact/EfVQPnBmwbhhK6kzpqf1CX) | ⏸ on hold (to be hidden, see §5) | ❌ | – |
+| Activate Device page (`/activate`) | ✅ [preview](https://claude.ai/artifact/LuzUEgzew8G5gTjrjLX5B2) | ⏸ on hold (purpose to confirm, see §5) | ❌ | – |
+| App Shell: Sidebar | ✅ [preview](https://claude.ai/artifact/AMKgjHVEGWnZwy6wTXHbLy) | ✅ | ✅ `f62f1af` → replaced by frame v2 | ⏳ not yet |
+| **App frame v2** (light sidebar + workspace + user block, floating white sheet, top header removed on desktop) | ✅ [preview](https://claude.ai/artifact/JquT3c46TdQAtCZXPF7PHw) | ✅ | ✅ `a493ae2` | ⏳ not yet |
+| **Products list** | ✅ [preview](https://claude.ai/artifact/JquT3c46TdQAtCZXPF7PHw) | ✅ | ✅ `77a4be6` | ⏳ not yet |
+| **Add / Edit Product** | ✅ [preview](https://claude.ai/artifact/JJ6EEGJWoMUh791RJ5PAXp) | ✅ | ✅ `a2649d7` | ⏳ not yet |
+| **Batches list** | ✅ [preview](https://claude.ai/artifact/8pwUrs1YrV1kAoV9nZUuYR) | ✅ | ✅ `c993ada` | ⏳ not yet |
+| **Add Batch** (no edit: batches are never edited) | ✅ (same preview) | ✅ | ✅ `f05ae86` | ⏳ not yet |
+| **Generate Codes list + View codes popup** | ✅ [preview](https://claude.ai/artifact/7h3xPTM28GMSgT71jKTtxz) | ✅ | ✅ `7089d69` | ⏳ not yet |
+| **Generate Codes form** | ✅ (same preview) | ✅ | ✅ `ec86f64` | ⏳ not yet |
+| **Mapping Code** (monitoring only) | ✅ [preview](https://claude.ai/artifact/GYHiQYUZqayCTZDRqp7YNf) | ✅ (browser-checked preview) | ✅ `153d495` | ⏳ not yet |
+| **Customer Scan Log** | ✅ [preview](https://claude.ai/artifact/513mM1T9gAaA9tgfD2fz4p) | ✅ (browser-checked preview) | ✅ `c6aeff9` | ⏳ not yet |
+| **Customer Verify page** (public, mobile only, `/code/:serial`, white-label, English/हिंदी) | ✅ [preview](https://claude.ai/artifact/1DsCe98TGe2avxc73dWopw) + PDF | ✅ | ✅ `e8cfbfa` | ⏳ not yet |
+| **Production Summary** (shipper only) | ✅ [preview](https://claude.ai/artifact/L1jqh75gbSgdfghjsFbqZ9) | ✅ design approved; **code waits for aggregation data** (§4) | ❌ | – |
+| **Reports** (3 real reports in one page; fake page and fake header hidden) | ✅ [preview](https://claude.ai/artifact/7if49C47pJivEYpU2BJoxQ) | ✅ (option A) | ✅ `b694319` | ⏳ not yet |
+| **Companies** (list + Add / Edit / "My company" for Admin, DNS popup) | ✅ [preview](https://claude.ai/artifact/PeSN34T4tPWSyHsDAfTHd4) + `design-previews/companies-v2.html` | ✅ design approved; **code not started** (owner: plan first) | ❌ | – |
+| **Marketed By** (list + Add / Edit popup) | ✅ [preview](https://claude.ai/artifact/5dasYrdzVqkVZeuCXPqxVq) + `design-previews/marketed-by-v2.html` | ✅ self-reviewed in a headless browser (owner asked); code not started | ❌ | – |
+| **Users, Locations, Settings, System, Support** (one preview) | ✅ [preview](https://claude.ai/artifact/4hPN437in8pbWK9XzgcDSc) + `design-previews/admin-pages-v2.html` | ⏳ owner review; self-reviewed in headless Chrome; code not started | ❌ | – |
+| **Profile** (`/profile`) | ✅ same preview + `design-previews/admin-pages-v2.html` | ✅ (owner: "code it as per the preview") | ✅ `20e00cb` | ⏳ not yet (headless screenshot with mock data only) |
+| **Settings** (`/settings`) | ✅ same preview + `design-previews/admin-pages-v2.html` | ✅ (owner, 2026-11-29: code it as per the preview; save errors and Super-Master-only access stay as they are) | ✅ `ded4fde` | ⏳ not yet (typecheck only) |
+| **Reports v2** (meaningful reports, new functionality) | – | ✅ owner approved the direction; plan in §4 | ❌ | – |
+| "Feature Locked" popup | ✅ (shell preview) | ⏸ not yet decided | ❌ | – |
+| Dashboard | ✅ [preview](https://claude.ai/artifact/Tsg2ZJPmouJJ21zPy2rTfD) | 🔄 design agreed; **code deferred to the end** (owner) | ❌ | – |
+| App Shell: Impersonation banner | ✅ (same preview) | ⏸ **on hold** (owner) | ❌ | – |
+| Dashboard and all inner screens | – | – | – | – |
+
+---
+
+## 2. What is in the code so far
+
+### Commit `defe463`: Login & Company Registration redesign
+Files:
+- `src/pages/login.tsx`: new split-card layout, field order, new fields, validation.
+- `src/pages/login-redesign.css` (new): all styles, scoped to `.ari-login` so no other page is affected.
+- `src/components/auth/authIllustrations.ts` (new): the two animated SVG illustrations (decorative).
+- `public/ariontra-logo.png`, `public/ariontra-symbol.png` (new): the official ARIONTRA logo files.
+
+Visual changes:
+- **Layout:** a white split card on a warm background, with the ARIONTRA logo and `#056b69` primary buttons.
+- **Fields:** labels sit above the inputs; each input has a leading icon; placeholders are 12px; errors show a red "!".
+- **Illustrations:**
+  - Sign In: an isometric conveyor and scanner, animated.
+  - Registration: a hub-and-spoke network.
+  - The two crossfade when the user switches between Sign In and Registration.
+- **Headings:** the "Terminal Access" heading and the Sign In subtitle were removed; the "Company Registration" heading was added.
+- **Forgot Password link:** moved beside the Password label.
+- **Login page only:** the dark-mode toggle was removed. Theme switching inside the app is unchanged.
+
+Behaviour kept as before: password login, OTP, passkey, device flow, forgot password, and the dev/demo options (hidden by default).
+
+### Commit `65651d4`: text fixes
+- "AES-255" → "AES-256" in the login footer.
+- Email placeholder `admin@tracelytag.com` → `admin@ariontra.com`.
+
+### Commit `aa67c62`: OTP / Security Code view
+- `login.tsx`: the `otpRequired` view restyled: info panel with lock badge, six 54×58 digit boxes, expiry timer, Resend Code, "Verify & Authenticate" and Cancel buttons.
+- New right-panel illustration (`OTP_SCENE_SVG`): a verification variant of the sign-in scene. Its digit cells and countdown follow the real timer and the typed code. This is decorative only, driven by a small `useEffect` in `login.tsx`.
+- Unchanged: handlers, OTP API call, resend, cancel and redirect.
+
+### Commit `3ecc898`: Forgot Password popup + Reset Password page
+- **Popup** (`login.tsx`): light ARIONTRA dialog with a 2-step progress bar, styled fields and alerts. It still closes only with X or Cancel, as before.
+- **Reset page** (`reset-password.tsx`): the same split card as the login, with a "Back to Sign In" pill, a checklist of rules and a success state. It has a new illustration (`RESET_SCENE_SVG`) and reuses `login-redesign.css`.
+- Unchanged: all texts, validation, the API calls (`/api/auth/forgot-password`, `/api/auth/reset-password`), the `?token` / `?code` URL handling and the redirects.
+- Kept as-is (rename needs approval): "TracelyTag Security Protocol", "TracelyTag terminal", "TracelyTag Industrial Security Panel…".
+
+### Commit `f62f1af`: Desktop sidebar (App Shell)
+- `components/layout/AppLayout.tsx`: the desktop `<aside>` restyled.
+  - White sidebar with the ARIONTRA logo; the symbol replaces it when collapsed.
+  - Soft teal active item, a divider between the two menu groups.
+  - Locked items show an amber lock, or an amber dot when collapsed.
+- `components/layout/sidebar-redesign.css` (new): scoped styles.
+- `public/ariontra-logo.png` and `ariontra-symbol.png` are reused from the login.
+- Icons were checked one by one against the code: all 16 menu icons are the same lucide icons as before.
+- Unchanged:
+  - items, order and icons;
+  - role, module and plan filtering;
+  - the locked item opening the upgrade popup;
+  - the collapse state (`traclytag_sidebar_collapsed`);
+  - native `title` tooltips when collapsed.
+- **Not changed (on purpose):**
+  - the header;
+  - the impersonation banner (on hold);
+  - the "Feature Locked" popup;
+  - the mobile `Sheet` menu (the admin panel is desktop only).
+- Dark mode: resolved, it was removed in the next commit.
+
+### Commit `94d32dd`: Dark mode removed (owner decision)
+- The owner decided the admin panel has **no dark mode anywhere**.
+- Removed the theme toggle from the app header and from the Activate Device page, and deleted `ThemeToggle.tsx`.
+- Toasts are always light now.
+- Finding: the app never had a `ThemeProvider`, so the toggle did not actually work. The leftover `.dark` CSS and `dark:` classes can no longer be activated. They can be cleaned up page by page during the redesign.
+
+### Commit `a493ae2`: App frame v2 (AppLayout)
+- New shared stylesheet `src/styles/ari-v2.css`. Two scopes so old pages are not touched: `.ari-v2` = the app frame (AppLayout root), `.ari-pg` = the root of a page that is already redesigned.
+- Desktop sidebar restyled: light sidebar on a cool grey background, active item = white pill with teal bar. **Same items, order, icons, role/module/plan rules, locked items + "Feature Locked" popup, collapse (and its localStorage key).**
+- Collapse button moved from the old top header into the sidebar (next to the logo); in collapsed mode the symbol expands it again.
+- **Workspace block** in the sidebar shows what the old header showed ("Company: …" / "Global Admin").
+- **User block** at the bottom of the sidebar: username + role badge (link to `/profile`, as before) and the Logout button (same `handleLogout`).
+- **Top header removed on desktop** (its content moved to the sidebar). Kept on mobile, and kept on desktop for `/reports` because that page puts extra controls there.
+- Content sits in a floating white "sheet" that scrolls on its own. Pages not yet redesigned render inside it with the same padding and max width as before.
+- Hidden (commented out, not deleted): the `v2.4` version tag.
+- Old `sidebar-redesign.css` (from `f62f1af`) deleted; its rules are replaced by `ari-v2.css`.
+- Impersonation banner: unchanged (on hold).
+
+### Commit `77a4be6`: Products list (`pages/products.tsx`)
+- New page header (breadcrumb, title, "Add product"), toolbar (search, category, Filters popover, Export XLSX), active-filter chips, flush table, empty/loading states.
+- **Same data, same search/category/Marketed By/MRP filters, same Export XLSX columns, same edit route.** Whole row now opens Edit (the edit icon still works).
+- Category and Marketed By use native selects (same options).
+- Client-side only additions (approved in the preview): column sorting and pagination (10 per page). Nothing new is sent to the API.
+- Hidden (commented out): the static footer ("System Status: Optimal", "Last Sync: 2m ago", "© 2026 TracelyTag Systems Inc.").
+- The unused create-dialog code and delete handler in this file are untouched (still not shown anywhere).
+
+### Commit `a2649d7`: Add / Edit Product (`pages/new-product.tsx`)
+- **Add:** single-column form with numbered sections (1 Product identification, 2 Regulatory information, 3 Tax & packaging, 4 Digital assets), a sticky header with Discard / Save Product, and a right rail with a section list (ticks when filled) and the **QR codes needed** card.
+- Serialization mode: radio cards for super_master (same values); other roles see it read-only, as before.
+- Weight value + unit shown as one field group (still two fields).
+- Packaging hierarchy split into **Packing ratio** (`l1Size` = QR per shipper, `shipperSize` = shippers per pallet) and **QR calculator** (shipper/pallet request quantities). Still hidden when `usePackagingHierarchyVisibility` hides it.
+- **QR codes needed** (display only, not saved): shippers are inside pallets, so QR codes are counted once — total = the larger of (shippers × QR per shipper) and (pallets × shippers per pallet × QR per shipper).
+- Uploads keep the same `/api/upload` flow, spinners, and the remove (trash) buttons.
+- Validation unchanged (same zod schema). Asterisks now shown on every field the schema already requires: Company (master), Product name, Marketed by, MRP.
+- **Edit:** editable sections first (each with its section Save, same `handleSaveSection` + confirmations), then a read-only **Locked details** list. Right rail: editable-field chips + QR codes needed.
+- Edit-mode locks now follow the owner decision (see §4): editable = SAP description, Caution logo, **Packing ratio**, Product logo, Label PDF. Company, Serialization mode and MRP are now locked too (they were editable before).
+- The shipper/pallet **request quantities** can be typed in Edit too (they were disabled); they are never saved, they only feed the calculator.
+- The section save button "Save Tax & Physical Metrics" is no longer shown: every field in that section is locked in Edit, so it had nothing to save.
+- "Unsaved changes" badge: same logic as before (set after an upload in Edit).
+
+### Commit `5bff63a`: Shared pickers (`components/ari/pickers.tsx`)
+- **DateField:** type the date as `DD/MM/YYYY` (slashes added automatically, checked on Enter/blur) or open the calendar from the icon. The calendar keeps the same 4 steps as the old hierarchical picker (Range › Year › Month › Day) but **opens on the day view of the current month**, adds **Today** and **Clear**, and greys out dates the page's existing rule does not allow. Typed dates go through the same rule and show a clear message (e.g. "Manufacturing date can't be in the future").
+- **ComboBox:** searchable dropdown (type name or SKU, ↑ ↓ Enter Esc, count of matches).
+- **SelectMenu:** styled dropdown for short lists.
+- Small in-house components (no new npm package). Popovers render inline so the `.ari-pg` styles apply. Styles are in `ari-v2.css`.
+- `components/ui/hierarchical-date-picker.tsx` is no longer used by any page but is left in place (not deleted).
+
+### Commit `c993ada`: Batches list (`pages/production/batches.tsx`)
+- Same page header / toolbar / table / pagination pattern as Products.
+- Same data, search, product filter (now a searchable dropdown), Mfg/Expiry date range filters (now DateFields in a "Date filters" popover with chips) and Export XLSX.
+- **Status from the expiry date** (owner decision, see §3): Expired (red, expiry date also red) or Activated. Export XLSX uses the same value (`EXPIRED` / `ACTIVATED`).
+- Product column shows the SKU under the name (looked up from the products list already loaded on this page).
+- Client-side sorting + pagination (10/page). No row action: batches are never edited or deleted.
+- Static footer commented out.
+
+### Commit `f05ae86`: Add Batch (`pages/production/new-batch.tsx`)
+- Same fields, validation (zod), payload and create call. Product = searchable dropdown; Mfg/Expiry = DateField with the same rules as before (mfg not in the future, expiry not before mfg); Facility location = SelectMenu.
+- Right rail: **Selected product** (name, SKU, GTIN, MRP, Marketed by, packing ratio — from the products list already loaded) and **Batch preview** (what you typed).
+- Compliance note kept. **"GS1 Aggregation" card hidden** (commented out, owner approved): its text was not meaningful ("…cryptographically inside node 04 registers").
+- The old edit-mode code in this file is unreachable (no route, API returns 403) and is kept as it was.
+
+### Commit `7089d69`: Generate Codes list + View popup (`pages/production/codes.tsx`)
+- How it works (owner): codes are always generated **per batch**; one batch can be generated several times (e.g. 500 today, 700 later). Each generation is its **own row** with its date and time.
+- Same report data, search, product/batch filters, reset, per-row View and Download, summary export.
+- **Run tag:** when a batch has more than one generation, its rows show "Run 1", "Run 2"… (oldest = Run 1). Default order is **newest first**; columns are sortable. 10 rows per page.
+- Search label now says what it searches ("product, SKU or batch no."). Batch filter lists **only batches that already have generated codes** (and only the chosen product's). Expired batches show a red tag.
+- Summary export button now says **Export CSV** (it always produced a CSV).
+- **Download per run = all codes** (owner decision): was capped at 5,000 (`limit=5000`); now asks for the run's total. The `/codes` API has no upper cap. Only the clicked run shows a spinner ("Preparing CSV…").
+- View popup restyled (same Data Matrix rendering, GS1 text, copy, verification links, Grid/List, columns slider). Header shows the run and generation time; footer has **Download all N codes (CSV)**.
+- The unused "Generate New" dialog code in this file is left untouched.
+
+### Commit `ec86f64`: Generate Codes form (`pages/production/generate-codes.tsx`)
+- **Product Name + SKU ID merged into one searchable field** (both always set the same `productId`). Same product↔batch sync rules (single batch auto-selected; choosing a batch selects its product).
+- Batch list shows each batch's expiry; expired batches have a red tag and a **warning** is shown if one is picked (not blocked — see §4).
+- **Quantity limit 1,00,000** per request (owner decision; was 50,000 in the form).
+- **Packaging Level hidden** (owner decision). Requests keep the default level `unit`.
+- **No double submit:** while the request runs, the button shows "Generating…", Cancel and the form are disabled, a status box explains it, and a second submit (e.g. Enter) is ignored.
+- Right rail **Request summary** (quantity, product, SKU, batch, mfg/expiry, batch status, ≈ shippers/pallets from the product's packing ratio).
+- "GS1 Standards" card and the external "Frankfurt Facility" photo commented out (owner approved).
+
+### Commit `153d495`: Mapping Code (`pages/mapping-code.tsx`) — monitoring only
+- How it works (owner): codes are printed on the line (PLC + Domino printer driven by an EXE), checked by a verify sensor, and **mapped QR → shipper → pallet on the mobile app or the mapping device**. The EXE sends the data to the admin panel. Example: 12 QR → 1 shipper, 5 shippers → 1 pallet = 60 of 5,000 QR mapped. One product can run several batches at the same time.
+- So this page **only shows the result**. The admin-side **"Map" wizard** (fake operator login with pre-filled `OP-82914` / `password123`, fake Touch/Face ID, fixed "10 QR" shipper config, camera/scanner) is **hidden** (owner decision) behind `SHOW_ADMIN_MAPPING_WIZARD = false` — code kept, not deleted.
+- List: summary boxes that follow the filters; search, product/batch filters, reset, Export CSV (was labelled XLSX); status chips (All / In progress / Not started / Fully mapped); **Group by product** (product header with totals, its batches below; single-batch products in one row) or All batches; newest first; Refresh + "Updated … ago"; expired batch tag.
+- **View status** opens the mapping status popup (the old "Mapping Audit Log", which existed but was never opened): totals, All/Mapped/Pending tabs, serial search, Load more (50 at a time). It now loads **all codes of the batch** (was capped at 5,000).
+- Date fallback "Oct 12, 2023" (fake) replaced by "—".
+
+### Commit `c6aeff9`: Customer Scan Log (`pages/customer-scan.tsx`)
+- What the page is (owner): when a customer scans the QR on a product, they verify it on the public page by entering name, mobile and location. Every verification is stored. This page shows those scans so the brand can spot **repeated** and **suspicious** codes.
+- Same API as before (`GET /api/codes/scans`), one row per QR code with its scan events. No backend change.
+- **4 KPI cards that are also filters:** Scanned codes (+ total scans), Repeated (2–5 scans), Suspicious (6+), Multiple cities (the same code scanned in more than one city — derived from the events the API already returns). Cards count inside the product + date filter.
+- Thresholds are the server's own (`count > 5`, `count > 1`). Only the labels changed: the old drawer called a 2–5 count **"FAILED SCAN"**, which was wrong — now "Repeated scan".
+- **Top cities** strip from the real scan events replaces the old "Geographical Scan Distribution" map (a static picture with no data).
+- Searchable product filter, **working date range** on the last scan date (typed `DD/MM/YYYY`, quick 7/30/90 days), Reset, **real pagination** (10 per page; the old one was fixed text "1–15 of 1,248").
+- Mobile numbers **masked by default** (`98•••••210`) with a "Show numbers" toggle.
+- History drawer restyled; the made-up first-scan date "14 Jun 2024" (shown when a code had no event list) is gone.
+- **Export all scans** (header) and **Export filtered (n)** (toolbar): CSV, one line per scan event, full mobile numbers, Excel-safe (UTF-8 BOM, formula guard). New on this page — see §3 item 12.
+- Removed because they had no handler: "More Filters", "Generate Audit Report", "View N previous events".
+
+### Customer Verify page (`pages/public-verify.tsx` + `pages/public-verify.css`)
+- **What it is (owner):** the page a customer sees after scanning the QR on a pack. ARIONTRA is a **service**: the page belongs to the **client company** (white-label). The QR link opens on the company's own domain (e.g. `companyname.com/code/<code>`, built from `companies.companyUrl`), so the customer can see that the address bar and the company website in the product details are the same. ARIONTRA appears only as a small "Verification service by ARIONTRA" line.
+- **Flow:** 0. Check the website address (arrow to the address bar; "Yes, it shows <domain>" / "No, something else" → "Don't enter your details here") → 1. Form → 2. Checking (address-bar highlight + step ticks, starting with "Website is <domain>") → 3. Result: Genuine / Scanned before / Genuine but expired / Not found.
+- **Domain check:** frontend only, uses the existing `GET /api/companies/public/by-domain?domain=<hostname>`. The green "Official website of <company>" strip shows only when the hostname belongs to that product's company; otherwise a neutral "Verification for <company>, checked by ARIONTRA".
+- **Form (owner decisions, 2026-11-23):** Full name, Mobile (+91), **Email optional**, **City + Pincode** (filled by "Use my current location", or typed). The location is sent as `"City, Pincode"` in the existing `zipCode` parameter so the server stores the right city without a backend change (see §4).
+- **Hidden (commented out, owner):** "Terminal Login" / "Admin Sign In" links, "Verify Another Package" (re-submitting counted another scan of the same code and made genuine packs look "Repeated"). Removed fake/dead items: "AES-256 BIT / Scan session" line, footer links with `href="#"`.
+- **Product details (owner):** show **every product detail entered in the admin** + the last 6 characters of the QR code. **No shipper/pallet / packing ratio** on the customer page.
+- **Owner decisions (2026-11-23):**
+  - Email optional is accepted, knowing the email OTP can then be skipped by leaving email empty (OTP asked only when an email is typed and the setting is ON).
+  - **No separate "expired" result screen** (removed from the design). The page shows the expiry / best-before date as it does today.
+  - **Mobile:** 10 digits starting with 6–9, fixed "+91" prefix (same rule as Company Registration). The number is sent without "+91".
+- **Language switch (owner, 2026-11-23):** "English | हिंदी" button in the page header. **Only the page labels change**; product data (name, description, address, safety note…) stays as entered in the admin. Frontend only (translation file + Noto Sans Devanagari font), no admin setting and no backend change. The choice is remembered on the customer's phone. Hindi text should be read once by a native speaker before go-live.
+- **In code:**
+  - Same API calls as before (check, system-config, send/verify OTP, public verify). New read-only call to the existing `GET /api/companies/public/by-domain` to know if the page is on a company's own domain (2.5 s timeout, falls back to the neutral strip).
+  - Steps: Check website (only on a company domain) → Wrong website → Details → Checking (min. 1.5 s so the ticks can be read) → Genuine / Scanned before → Not found (404) / Something went wrong (other errors).
+  - Validation inline under each field (was a full-screen "Verification Failed" card for any missing field). Mobile sent as 10 digits (no +91). Email sent only if typed.
+  - GPS uses the same browser + OpenStreetMap lookup, now filling **city** and **pincode** separately.
+  - "Scanned before" text says **"Last scan"**: the API's `previousScan` is the most recent earlier scan, not the first one (the old page called it "First scanned on").
+  - Product details: every field the API sends is shown; fields the API does not send yet (SKU, packaging type, weight, HSN, caution logo, label/leaflet PDF, antidote, company website, product logo) are read **if present** and hidden otherwise. No "N/A".
+  - The arrow pointing at the address bar is not shown on iPhone (Safari's bar is usually at the bottom). The text says "top or bottom of the screen".
+  - Hidden behind flags (code kept): `SHOW_ADMIN_LINKS = false` (admin sign-in), `SHOW_VERIFY_ANOTHER = false`.
+  - Removed decoration: "SCAN SESSION #TT-…", "AES-256 BIT", "Verified dynamically via TraclyTag GS1 Registry", footer links to `#`, "Location Access" toggle (not sent anywhere; the location button does the same job).
+  - Styles scoped to `.ari-cv` (own CSS file, Poppins + JetBrains Mono loaded from Google Fonts for Hindi and codes).
+
+### Production Summary (`pages/production/summary.tsx`): design approved, not in code yet
+- **Shipper only** (owner): pallets are not counted here; a pallet only holds shippers. The Pallet tab is hidden (commented out) when this is coded.
+- **Expected shippers** = codes generated for the batch ÷ QR codes per shipper (packing ratio), rounded up (e.g. 105 codes ÷ 10 = 11; the last shipper is partial). Shown with the working under it ("1,488 codes ÷ 6"). Frontend can compute this today.
+- **Done** = shipper SSCCs created for the batch; **Pending** = Expected − Done. Done needs §4 "Codes, printing and shipper / pallet aggregation", items 5–6. Until then the page cannot show real progress, so it is not coded yet.
+- Layout (approved 2026-11-28, senior review 9/10):
+  - Summary boxes: Expected, Done, Pending, Overall done (follow the filters).
+  - Status chips: All · In progress · Not started · Complete (with counts).
+  - **Group by product** (product row with totals and its batches below, open/close) or All batches.
+  - Columns: Product · SKU, Batch, Expected, Done, Pending, Progress (bar; "Not started" at 0%, green "Complete" at 100%). Done/Pending are plain numbers; colour only on the progress bar.
+  - Default order: In progress, then Not started, then Complete; newest batch first. All columns sortable, 10 rows per page.
+  - Search (product, SKU, batch), "Codes generated" date range, Reset, Export CSV (SKU instead of the internal Product ID; Size dropped), Refresh + "Updated … ago".
+  - Search, chips, grouping, sorting and paging are client-side (same as Products / Mapping Code).
+- Today's API counts codes with level `shipper`; none are created any more (level is always `unit`), so the current page is always empty.
+
+### Reports (`pages/reports/hub.tsx`)
+- **Found:** the page behind the sidebar "Reports" link (`pages/reports/index.tsx`) showed **hard-coded sample data** (2024 batches, "Thermal/Laser" printers, "Line L-04"), with no API call, a fixed 5-page pager and toast-only buttons. The three real report pages (`stock.tsx`, `product.tsx`, `marked-by.tsx`) were not linked from anywhere (`/reports/stock` even opened the sample page). The desktop header shown only on `/reports` had dead controls (Overview / Deployments / Health, "Search terminal…", alerts bell, static avatar).
+- **Now (owner: option A):** one Reports page with three tabs, each with its own URL and the same API as before:
+  - **Stock by batch** — `/reports` and `/reports/stock` → `GET /api/reports/stock` (product + date filter on the server).
+  - **Code runs** — `/reports/product` → `GET /api/reports/product` (one row per generation; product filter done in the browser).
+  - **Mapping log** — `/reports/marked-by` → `GET /api/reports/marked-by` (latest 500 mapped codes; date filter done in the browser on those 500).
+  - Every tab: summary boxes, search, product dropdown, date range, Reset, Export CSV (same columns as before, plus SKU), sorting, 10 rows per page. SKU comes from the products list already loaded.
+- **Senior review fixes:** the date range is cleared when switching tabs (it means "generated" on two tabs and "mapped" on the log); the log's code column shows the **serial** (AI 21) or SSCC instead of the last characters of the raw string (which were the batch number); the log's first box says "Latest mapped codes" because the API returns 500 at most; missing users are not counted as a user; toolbar stays on one line at 1280 px.
+- **Hidden, not deleted:** the sample-data page (route commented out in `App.tsx`, file kept); the `/reports` header (`SHOW_OLD_REPORTS_HEADER = false` in `AppLayout.tsx`). `/reports` now uses the same frame as the other redesigned pages.
+- **Owner exception:** the sidebar "Reports" now opens real reports instead of the sample page; client-side search, sorting and paging.
+- **Not meaningful enough yet** (owner): these three mostly repeat Mapping Code and Generate Codes. The real value is planned as **Reports v2** (§4).
+
+### Companies (`pages/companies.tsx`, `pages/new-company.tsx`): design approved, code not started
+- **Status (owner, 2026-11-28):** the code was **not** changed. A rewrite was started and then reverted on the owner's request; the plan below is what will be done later, inside the existing files (classes and layout only, same fields, same API).
+- **Found in today's code:**
+  - List: Filter and Download buttons do nothing; every row shows a green "Live" badge that is not read from any data.
+  - DNS popup shows an apex **A record `76.76.21.21`** (a hosting-provider IP), while the form only accepts domains starting with `verify.`, so that option can never apply.
+  - Form: "Forensic Reliability" card claims the data is cryptographically hashed onto an audit trail; the system does not do this.
+  - Form: the "Unsaved changes" mark never appears (`markSectionDirty` is never called), and a section Save does not validate that section's fields first.
+  - Sign-up saves the **website into `address`**; GST and the real address are not saved (see §4 Backend).
+- **Planned list page (masters):**
+  - Columns: company (initials + name + email), GSTIN, plan, verify domain, setup (3 checks: GSTIN, GS1 prefix, verify domain), created; sortable, 10 rows per page, search.
+  - Export CSV (real columns only); dead Filter button removed; the fake "Live" badge removed.
+  - Row menu: Edit, DNS setup; **Delete only for Super Master**, with "type the company name" confirmation.
+  - "Add company" only for Master / Super Master.
+  - Warning when the address looks like a website (sign-up saved it there). No "Sign-up" tag: the database has no field that says how a company was created.
+- **Planned form (Add / Edit):**
+  - Same layout as Add Product: 5 numbered cards (Company, Contact, Tax & licences, GS1, Verify domain), each with its own Save in edit mode; right rail with section links and a "Ready to generate codes" checklist (GSTIN, GS1 prefix, verify domain). Missing items do not block saving.
+  - Admin sees **"My company"** (opens own company edit page; no add, no delete, no back to the list).
+  - Verify domain field with `https://` prefix and a live line: "Customers will open https://verify…/code/…".
+  - "Forensic Reliability" card commented out.
+  - Fixes in presentation logic: section Save checks only that section's fields; "Unsaved changes" mark works.
+- **Planned DNS popup:** one **CNAME** row (host = first part of the domain, points to the admin's own hostname) with Copy; the A-record option commented out; note that DNS can take 24–48 h and SSL must be issued before the green "official website" strip shows.
+
+### Marketed By (`pages/marketed-by.tsx`): design ready, code not started
+- **What it is (owner):** the product is made by one company (manufacturer) and sold by another (e.g. Mfg: Gopal, Marketed by: TATA). The only use of this page is the list of marketed by names; the same list fills **Add Product › Marketed by**. Showing the marketed by address / GSTIN on the customer verify page is **not needed** (owner); the verify page already shows the name.
+- **Checked in code:** the page and Add Product both call `GET /api/marketed-by`, so the dropdown link works today. The product saves the marketed by **name as text** (`products.marketed_by`), not an ID.
+- **Found:**
+  - Master / Super Master: the Add Product dropdown lists marketed by names of **all companies**, not only the company of the product, so a name from another company can be picked. UI fix: show only entries of the selected company.
+  - Renaming an entry does not update products that use it (they keep the old text). Deleting an entry does not check if products use it. Both are backend / data-model items (§4).
+  - The list header shows a static "Active" badge (no data behind it).
+  - API `/marketed-by` has no `requireModule("companies")` check; the page is hidden from users without that module only in the UI.
+  - No duplicate-name check: the same name can be added twice for one company.
+- **Planned design (preview):**
+  - Header: "Marketed By" with one line explaining the use and that names appear in Add Product › Marketed by; "Add marketed by" button.
+  - Summary boxes (4, like the other lists): Names, Used in products, Not used yet, Last added. Chips: All · Used · Not used.
+  - Search (name, GSTIN, email, company for masters), Company filter (masters only), Reset, Export CSV.
+  - Columns: Marketed by (+ PAN), Company (masters only), GSTIN, Contact (email + phone; address on hover), Licence (FSSAI or Drug licence, already stored but not shown today), **Products** (count of products with that name in the same company, worked out in the browser from the products list; needs the existing products list call), row menu Edit / Delete. Sortable, 10 rows per page.
+  - Only the existing list classes are used (same cells as Products / Companies); no new badge styles.
+  - Add / Edit stays a popup (a full page would be a new route). Same API, same fields, grouped in numbered sections like the Companies form: 1 Brand, 2 Tax IDs, 3 Licences, 4 Contact. Admin sees the company read-only. In edit, a note when products use the name: renaming does not change them.
+  - Delete popup says how many products use the name and that they keep it; only the list entry is removed.
+  - Static "Active" badge removed.
+- **Senior review (headless Chrome screenshots, side by side with Companies), fixed in the preview:**
+  - Popups were drawn with the wrong dialog class: header and footer had no white panel. Now the same dialog frame as Generate Codes / View codes. **The Companies preview had the same bug (DNS and Delete popups); fixed there too.**
+  - Badges made only for this page removed; cells use the same name / sub-line pattern as Products and Companies; the product count is a plain number like MRP.
+  - Name row without a PAN was not vertically centred (empty sub-line); fixed.
+  - Header text cut to one line; "Drug lic." spelled out; company dropdown in the popup now full width.
+  - 4 summary boxes like the other lists; popup sections numbered like the Companies form.
+
+### Users, Locations, Profile, Settings, System, Support: design ready, code not started
+One preview for all six pages ([preview](https://claude.ai/artifact/4hPN437in8pbWK9XzgcDSc), `design-previews/admin-pages-v2.html`).
+- **Dropdowns (senior review, 2026-11-29):** the first preview used plain browser `<select>` boxes. They did not match the rest of the redesign, and in the toolbar the arrow sat outside the box (7 px on Users / Marketed By, 37 px on Support); in Settings the box overflowed. All dropdowns now use the shared pickers from `components/ari/pickers.tsx`, the same as Batches / Generate Codes:
+  - Company lists: searchable **ComboBox**, A–Z, "All companies" / "No company" first, footer "N companies".
+  - Short lists (role, location type, confirmations): **SelectMenu**.
+  - The Support company menu opens to the left so it stays on the page; menus inside popups scroll into view.
+  - The Marketed By preview is updated the same way.
+- Your own user: the "Can sign in" switch is disabled, so you cannot lock yourself out. Switch the role at the top: Super Master, Master, Admin. Same API and fields as today; nothing new is saved. Self-reviewed with headless Chrome screenshots against Companies / Marketed By.
+
+**Users (`users.tsx`, `new-user.tsx`)**
+- Found:
+  - "Add User" shows for **Manager** (who now gets 403 from the API) but **not for Admin**, who owns the company (§3a).
+  - Filter and Download buttons do nothing, and the "Active" badge is static.
+  - New users get **all 11 modules** (DB default); modules can only be limited later in Edit.
+  - The "Identity Controls" card says OTP is always sent at login; it depends on the Settings switch.
+- Plan:
+  - List: 4 summary boxes (Users, Active, Inactive, Admins); role chips plus Inactive.
+  - Search, company filter (masters), Export CSV, sorting, paging.
+  - Columns: user + ID, role, status, contact, company (masters).
+  - "Login as" (Super Master) and a row menu with Edit / Delete.
+  - "Add user" shows for Master / Super Master / Admin.
+  - Edit popup in 3 numbered sections:
+    - Account: email, phone, new password.
+    - Role & company: a one-line meaning of the role.
+    - Access: a "Can sign in" switch and module tiles.
+  - Delete popup points to "Can sign in" as the softer option.
+  - Add user page in the Add Product layout. The rail says new users get all modules and how to limit them. The MFA card is hidden.
+
+**Locations (`locations.tsx`, `new-location.tsx`)**
+- Found:
+  - The page is named three ways: "Admin Terminal", "Facilities" and "Factory Location"; the sidebar says Locations.
+  - **Contact person, email, country, ZIP and licence no. are not saved** (local state only).
+  - The "Map location" card is a placeholder with no map.
+  - The "Unsaved changes" mark never shows (`markSectionDirty` is never called).
+  - GLN is saved but not shown in the list. Filter and Download do nothing; the "Active" badge is static.
+  - `locations.tsx` still holds an unused create dialog.
+- Plan:
+  - List titled "Locations"; summary boxes for Locations, Factories, Warehouses, With GLN.
+  - Type chips, search (name, code, city, GLN), company filter (masters, plus "System locations"), Export CSV.
+  - Columns: name + code, company, type, GLN, contact no., city/state + street.
+  - Form in 3 numbered sections with per-section Save in edit:
+    - Location: type, code, name, GLN, company.
+    - Contact: phone.
+    - Address: street, city, state.
+  - Unsaved marks work. The fields that are not saved, the map card and the read-only GSTIN box are commented out.
+  - Rail: "used when you add a batch".
+
+**Profile (`profile.tsx`)** — ✅ **in code** (`20e00cb`)
+- Same form, zod rules, `PUT /api/users/profile` call, toasts and fields (username, email, phone, current / new / confirm password).
+- Sticky header with **Save changes**; 2 numbered sections; rail with user card (role badge + one-line access text from §3a) and the plan card.
+- Texts from the preview: "Profile" (was "Account Profile"), "Email", "Phone", "Confirm new password", placeholder `+91 98765 43210`.
+- Plan card only when the user belongs to a company **and** the company has a plan; real plan / status, end date or "No end date set".
+- `AppLayout.tsx`: `/profile` added to the v2 page list (own sticky header and scroll area, no legacy wrapper). `ari-v2.css`: avatar, role badge, plan chip, profile card.
+- Checks: `tsc` on `profile.tsx` with stub types (no `node_modules` in the review workspace) → no errors; headless screenshots with mock data (Admin with plan, Super Master, Manager with errors) match the preview. Full `pnpm run typecheck` and a real-browser check still needed (§7).
+- Found (before the redesign):
+  - With no plan data the page shows **"Standard"** and **"Never (Lifetime)"**, values that are not in the data.
+  - "Standard operations permissions" says nothing about the real role.
+- Plan:
+  - 2 numbered sections: Account, Change password. One Save, same API.
+  - Rail: user card with role and company, plus the role's meaning from §3a.
+  - Plan card only for company users; it shows the real plan / status / end date or "No end date set", and is hidden when there is no plan.
+
+**Settings (`settings.tsx`)** — ✅ **in code** (`ded4fde`; the earlier unpushed Settings commits `5f280ef` / `bab7d07` were lost and this is a fresh redo)
+- Same 10 settings, same hooks, same `/api/system-config` calls and the same localStorage keys; nothing new is saved.
+- Sticky header "Account › Settings"; 5 numbered cards in 2 columns; each row has a switch and an **All users** (server) or **This browser only** (localStorage: dev options, SSO, recent serialization) tag; note at the bottom explains "This browser only".
+- "Confirmations before saving a section" uses the shared **SelectMenu** (was a native `<select>`), options "1 time" … "5 times".
+- Others (not Super Master) see a lock empty state: "Only the Super Master can change these settings".
+- Owner decisions (2026-11-29): save errors stay silent as today (no new toast); access stays Super Master only even though §3a lists Master / Admin. Both are noted in §4.
+- `AppLayout.tsx`: `/settings` added to the v2 page list. `ari-v2.css`: switch (`.sw`), toggle row (`.tgr`), scope tag (`.scp`), 2-column grid (`.sgrid`), boxed empty state (`.empty.bx`).
+- Checks: `pnpm run typecheck:libs` + frontend typecheck → no errors. Real-browser check still needed (§7, 8o).
+- Found:
+  - 🔴 **"Hide developer & demo options", "Hide SSO" and "Hide recent serialization" are kept only in the Super Master's own browser (localStorage).** Every other visitor still sees Demo Credentials, Device Sim and SMTP Test on the login page.
+  - Save errors are ignored silently.
+- Plan:
+  - Same 10 settings in 5 numbered groups: Login page, Customer verify, Codes & products, Sidebar & dashboard, Editing.
+  - Each setting is tagged **All users** or **This browser only**.
+  - Others see "Only the Super Master can change these settings".
+
+**System (`system.tsx`)**
+- Found:
+  - 🔴 **`GET /api/system/info` sends the whole `process.env` to the browser:** database URL, session secret, SMTP password. Together with the Bearer-token hole (§3a) anyone can read them.
+  - Reset Database is available in production.
+- Plan:
+  - Summary boxes (runtime, uptime, heap, RSS); working directory.
+  - Environment table with **values hidden until "Show"**, plus copy and search.
+  - Danger zone card. The reset popup moves to the standard dialog (it was dark): type "reset database" to confirm; the seed JSON editor is optional.
+  - Masking in the UI does not stop the API from sending the values; the backend fix is in §4.
+
+**Support (`support.tsx`)**
+- Found:
+  - Hard-coded statuses that are not checked: "ONLINE", "Wildcard TLS certificate verified active", "DNS validation server running at 142.250.190.46", "Production Node 04".
+  - The company portal shows an **"API Authorization Token"** (`supermaster` / `demo_admin` / `demo_op`), which is the Bearer backdoor (§3a), to every company user.
+  - **The company API key is never checked by the server** (no route reads `apiKey`). The curl example sends it as a Bearer token, which `loadUser` treats as `demo_op`.
+  - The widget snippet sends every check as a customer scan named "WidgetScan", mobile 9999999999.
+  - "Open API Docs" links to `#`. Regenerate uses the browser `confirm()`.
+  - The DNS target is `domains.tracelytag.com` here, but the Companies preview shows the admin hostname. **Owner to pick one.**
+  - The support email is still `support@tracelytag.com`.
+- Plan:
+  - Super Master: "System console" with two sections:
+    - White-label domains: target + server steps.
+    - SMTP test.
+    - Rail: mobile endpoint + token with a warning.
+  - "Company portal" (company picker for Super Master) with tabs: Overview, Custom domain, Website widget, API key.
+    - Notes on the widget and the API key say exactly what happens.
+    - Regenerate uses a popup.
+  - Commented out: the fake statuses, "Production Node 04", the dead docs link, and the token in the company portal. **Owner to confirm hiding the token.**
+
+### Dashboard: decisions so far (code deferred to the end)
+- **Keep:** header and company row, 5 KPI cards (Total Products, Active Batches, QR Generated, Mapped Codes, Unmapped Codes), **Scan Locations** (the key section: city-wise customer scans of the company's products), and Mapping Status.
+- **Comment out, don't delete** (owner): Active Locations card, Production Distribution, Serialization Velocity, Recent Serialized Code Activity, Live Master Data Stream, Live Database Statistics. Also the page's own search, bell, help and avatar, which are dead controls.
+- **New: time filter** (Today, Yesterday, Last 7/30/90 days, This month, Last month, This year, Custom range) plus a Refresh button.
+  - ⚠️ The dashboard summary API has **no date parameters**. Backend must add `from`/`to` to the summary endpoint; until then the filter cannot change the numbers.
+- **Open decisions:**
+  1. Add a frontend list of Indian city coordinates so every scanned city can appear on the map? Today only 12 cities are hard-coded.
+  2. Comment out the fake defaults: Mumbai 32k, Delhi 28k…, threat level, devices, last scan and network lines. Show "No customer scans yet" instead.
+  3. Company name fallback still says "TracelyTag Industries".
+
+---
+
+## 3. Scope exceptions (approved by owner)
+
+These go beyond a pure UI change and were explicitly approved.
+
+0. **Dark mode removed** from the whole admin panel. The toggle is gone and the app is light only.
+
+1. **New registration fields:** User Full Name, GST Number, Company Address.
+   - ⚠️ **These are NOT saved.** The register API (`RegisterBody`) does not accept them, so the backend silently drops them. A backend + DB change is needed (see §4).
+2. **New validation:**
+   - Mobile: 10 digits starting with 6–9, shown with a fixed "+91" prefix. The number is sent as typed, without "+91".
+   - GST: 15-character format.
+   - Location: 6-digit pincode, required on Registration and optional (validated only if filled) on Sign In.
+   - ⚠️ Non-Indian phone numbers can no longer register.
+3. **Location auto-fetch:** now fills the pincode instead of a full address. The value was only written to `localStorage` (`traclytag_login_location`) and is not read anywhere else.
+4. **Products list:** client-side column sorting and pagination (10 per page); whole row opens Edit.
+5. **Add / Edit Product:**
+   - QR calculator "QR codes needed" (display only, not saved).
+   - Edit locks changed per owner decision: Company, Serialization mode and MRP locked; Packing ratio editable; request quantities typeable in Edit.
+6. **Batches list: real status from the expiry date (owner decision, 2026-11-23).**
+   - Before: every batch showed a fixed "Activated" (also in Export XLSX).
+   - Now (frontend only, no DB change): expiry date before today → **Expired**, otherwise **Activated**. Only these two states (no "expiring soon").
+   - Export XLSX uses the same status.
+7. **Date fields can be typed** (`DD/MM/YYYY`) as well as picked; the calendar opens on the current month and has Today / Clear. Same date rules as before.
+8. **Searchable product dropdown** on Batches (filter + Add Batch).
+9. **"GS1 Aggregation" card hidden** on Add Batch (text was not meaningful).
+10. **Generate Codes (owner decisions, 2026-11-23):** Product + SKU in one field; Packaging Level hidden (level stays `unit`); quantity limit 1,00,000 in the form; per-run CSV download has no 5,000 cap; Run tags + newest first; GS1 Standards card and stock photo hidden.
+11. **Mapping Code is monitoring only** (owner): admin Map wizard hidden; status popup opened by "View status"; status chips, group by product, refresh.
+12. **Customer Scan export (owner, 2026-11-23):** new "Export all scans" + "Export filtered" CSV buttons. Frontend only, uses data the page already loads. Also: Repeated / Suspicious / Multiple cities labels, masked mobile numbers, Top cities instead of the fake map.
+
+---
+
+## 3a. Roles & access (owner decisions, 2026-11-28)
+
+**Roles in the code:** `super_master`, `master`, `admin`, `client_admin` (shown as **Manager**), `operator` (exists in the code, not offered in the user form). Masters see every module; Admins and Managers see the modules ticked on their user (`users.enabled_modules`); some modules also need a plan (Free / Standard / Enterprise).
+
+**Who is who**
+
+| Role | Who | Scope |
+|---|---|---|
+| **Super Master** | ARIONTRA owner | Whole platform: all companies, plans, System settings |
+| **Master** | ARIONTRA team (onboarding, support) | All companies; no destructive actions |
+| **Admin** | Client company owner / IT head — **the person who signs up** | Own company only: company details, users, all modules of its plan |
+| **Manager** | Client company staff (production, QA) | Own company; only the modules the Admin ticks |
+| **Operator** | Line operator | Mapping app / device only, not the admin panel |
+
+**Access by module** — ✅ full · ✏️ own company only · 🔧 Admin ticks it per user · ❌ hidden
+
+| Module | Super Master | Master | Admin | Manager |
+|---|---|---|---|---|
+| Dashboard | ✅ all companies | ✅ all companies | ✏️ | 🔧 |
+| Products, Batches, Generate Codes, Mapping Code, Customer Scan, Summary, Reports | ✅ | ✅ | ✏️ (plan permitting) | 🔧 (plan permitting) |
+| **Companies** | ✅ add / edit / **delete** | ✅ add / edit, **no delete** | ✏️ **edit own company only** ("My company"); no add, no delete | ❌ |
+| Marketed By | ✅ | ✅ | ✏️ | ❌ (today; can be opened later) |
+| **Users** | ✅ all, can create Masters | ✅ Admins / Managers of any company | ✏️ Admins / Managers of own company | ❌ |
+| Locations | ✅ | ✅ | ✏️ | 🔧 |
+| Profile, Support | ✅ | ✅ | ✅ | ✅ |
+| Settings | ✅ | ✅ | own company settings | ❌ |
+| System | ✅ (only role) | ❌ | ❌ | ❌ |
+
+Rules: a role that cannot use a module does not see it; a plan that does not include it shows it **locked** with an upgrade link (as today). Hiding a button is never the only protection — the API must refuse too.
+
+**Sign-up (login page → Company Registration)**
+- Creates the company (plan **Free**, status Active, no expiry) and its first user, and logs the user in straight away (no email check, no approval).
+- The user is now an **Admin** of that company (was **Manager**, which could not even open its own company page).
+- New users get all 11 modules ticked by default; the plan decides what is unlocked.
+- Users an Admin creates log in on the same Sign In page with the username/email and the password the Admin typed (OTP too when the setting is on).
+
+**API changes made (owner exception: "fix it in the API", 2026-11-28)**
+
+| File | Change | Why |
+|---|---|---|
+| `routes/auth.ts` (register + passkey register) | New user role `admin` instead of `client_admin` | The person who signs up owns the company |
+| `routes/companies.ts` `POST /companies` | Master / Super Master only (was + Admin) | An Admin could create a company it could never see |
+| `routes/companies.ts` `DELETE /companies/:id` | **Super Master only** (was Master, Super Master and Admin of that company) | Deleting a company deletes all its products, batches, codes, users and scans |
+| `routes/users.ts` all `/users` routes (except own profile and impersonation) | Managers and Operators get 403 | A Manager could create an **Admin** and take over the company |
+| `routes/users.ts` `PUT /users/:id` | Non-masters cannot change a user's company | An Admin could move users into another company |
+| `components/layout/AppLayout.tsx` | "Users" menu item only for Master / Admin | Matches the API |
+
+**Still open — needs a decision or backend work**
+1. 🔴 **Anyone can become Super Master with one word.** `middlewares/loadUser.ts` accepts `Authorization: Bearer <anything>`: a token containing "supermaster" logs in as the Super Master, "master" as Master, "admin" as `demo_admin`, anything else as `demo_op`. No password. The mobile app uses this (`MOBILE_API_SYNC_GUIDE.md` lists the tokens `master`, `demo_admin`, `demo_op`). **Fix:** real per-device API tokens (the `companies.api_key` column already exists), and until then allow this only when an explicit env flag is set in development. **Owner (2026-11-28): leave as is in this branch; the backend team will fix it.**
+2. 🔴 **Cookie secret falls back to `"dev-insecure-secret"`** when `SESSION_SECRET` is not set (`lib/session.ts`, `app.ts`). The login cookie is only the signed user id, so with the default secret anyone can forge a login as any user. Make sure production sets `SESSION_SECRET` (and refuse to start without it). **Owner: backend team to handle.**
+3. **Plan limits are only in the UI.** The API checks modules, not plans, so a Free company can call code generation directly. Enforcing it needs an endpoint → plan list first: several pages share APIs (e.g. Mapping Code, a Standard page, calls `/reports/product` under the Enterprise "reports" module), so a blunt check would break Standard companies.
+4. **Verify new sign-ups?** Today anyone can create a company. Options: (a) email OTP before the company is active, (b) ARIONTRA approval (e.g. GSTIN check) while the company stays "Pending" with only Dashboard and My company open. Owner to decide.
+5. **Sign-up data:** the website is saved in `address`; full name, GST number and the real address are not saved (see §3 item 1 and the Companies section).
+6. **Better user invites:** Admin enters name, email and role; the user gets an email link to set their own password (the reset-password flow exists). Admins should not know other users' passwords.
+7. **Manager modules:** the frontend still shows the modules ticked on the user; Admins should only be able to tick modules their plan includes.
+
+## 4. Needed from other teams
+
+### Backend / API
+- [ ] Add `fullName`, `gstNumber`, `companyAddress` to `RegisterBody` (OpenAPI spec → regenerate clients), the `/auth/register` route and the DB schema. Until then these fields are collected but not stored.
+- [ ] Decide whether to store the location pincode.
+- [ ] **Security:** the simulated OTP is shown to every user in a toast ("OTP sent! (Simulated: …)"). It must be removed before going live.
+
+- [ ] **India map boundary is wrong (important, legal risk in India).**
+  - The dashboard map uses `src/assets/india_states.json`, which comes from GADM-style international data. It shows Jammu & Kashmir/Ladakh cut off (PoK and Aksai Chin missing).
+  - Publishing a map that does not match the official Survey of India boundary is a legal and reputational risk in India.
+  - Fix: replace the map data with an official-boundary file, for example `india-soi.geojson` (Survey of India via Datameet, CC-BY-SA 2.5 / ODbL, attribution needed) or `india-composite.geojson` (CC-0), both from https://github.com/datameet/maps/tree/master/Country.
+  - The Dashboard redesign preview already uses `india-soi.geojson`.
+  - The switch is done in the Dashboard code commit, because the current file also holds the state shapes used by the ECharts map.
+
+- [ ] **Product edit locks (owner decision, updated 2026-11-22). Backend must enforce them.**
+  - After a product is created, **only these can be edited:** SAP Description, Caution Logo, **Packing ratio (`l1Size`, `shipperSize`)**, Product Logo, Label PDF.
+  - **Everything else is locked:** Product Name, SKU ID, GTIN, MRP, Company, Serialization mode (GS1 / non-GS1), Unit, Weight value/unit, Marketed By, Registration No, HSN Code and antidote text.
+  - Why: batches and codes reference the product *live* (no snapshot). Editing name, MRP or GTIN rewrites the history of codes that are already printed, and changing company or serialization mode breaks code formats.
+  - The redesigned edit form already follows this. `PUT /api/products/:id` still accepts **every** field: the API must reject changes to locked fields.
+  - ⚠️ **Packing ratio is editable by owner decision, but it is risky:** if it changes after codes were generated, existing shipper/pallet mappings and reports no longer match the product. Suggested backend rule: allow changing `l1Size`/`shipperSize` only while the product has no generated codes, or store the ratio per batch.
+  - Future (if MRP revisions are needed): store MRP per batch instead of editing the product.
+  - Related: `DELETE /api/products/:id` cascades to all batches and codes (`onDelete: cascade`). The UI has no delete button today; keep it that way unless the backend blocks deletion of products that have codes.
+
+- [ ] **Product fields shown in the form but never saved** (existing behaviour, not changed by the redesign): Antidote statement, Leaflet PDF, Shipper request and Pallet request quantities. They live only in page state. Either connect them to the API/DB or hide them.
+
+- [ ] **Packaging field meaning mismatch:** the API/DB describe `l1Size` as "units per 1st level inner pack" and `shipperSize` as "2nd level packs per shipper", and there is an `l2Size` the form never shows. The form uses `l1Size` = QR codes per shipper and `shipperSize` = shippers per pallet. Please align the schema descriptions (or the form) so both mean the same thing.
+
+- [ ] **Expired batches are not blocked anywhere (owner asked to flag this, 2026-11-23).**
+  - Checked in `api-server/src/routes/codes.ts`: `POST /api/codes` (generate codes) and `POST /api/codes/:id/map` (mapping) never look at the batch expiry date. A batch whose expiry date has passed can still get new codes and be mapped.
+  - Batch create (`POST /api/batches`) also does not check that expiry is after the manufacturing date (only the date picker in the UI does).
+  - Suggested backend rule: reject code generation and mapping when `batch.expiryDate < today` with a clear error (e.g. "Batch IN-2026-OCT-0100 expired on 30 Jun 2025"), and validate `expiryDate >= mfgDate` on create/update.
+  - UI side (redesign): the Batches list now shows **Expired** for these batches (see §3). The Generate Codes page can also hide or disable expired batches in its dropdown once the backend rule exists.
+
+- [x] **Batches are never edited or deleted (owner rule, 2026-11-23). Already enforced. Nothing to do.**
+  - Backend: `PUT /api/batches/:id` and `DELETE /api/batches/:id` already return 403 ("Batches cannot be edited/deleted once created").
+  - Frontend: there is no edit route and no delete button. The redesigned Batches list has no edit/delete action and rows do not open anything.
+  - `pages/production/new-batch.tsx` still contains old edit-mode code (section save buttons, `PUT` calls). It is unreachable (no route) and the API rejects it anyway. It is left untouched (no removal of code); the redesign only styles the Add batch form.
+
+- [ ] **Batch "Facility location" is shown but never saved** (existing behaviour): it lives only in page state and is not in the create payload. Either add it to `POST /api/batches` + DB, or hide it.
+
+- [ ] **Code generation limit: API allows only 5,000 per request (important).**
+  - `lib/api-spec` (`GenerateCodesBody.quantity.maximum: 5000`) and the generated `generateCodesBodyQuantityMax = 5000`. The old form said 50,000, so anything above 5,000 already failed.
+  - Owner wants **1,00,000 per request**. Needed: raise the max in the OpenAPI spec (regenerate clients) and **insert codes in chunks** in `POST /api/codes` (e.g. 5,000 rows per insert) — one insert of 1,00,000 rows exceeds PostgreSQL's 65,535 bind-parameter limit and will fail.
+  - Until then the form accepts up to 1,00,000 but requests above 5,000 return the API error (shown as a toast).
+- [ ] **Downloading very large runs:** the CSV download now asks `/api/codes` for all codes of a run in one response (up to 1,00,000 rows). Consider streaming or paging on the server for big runs.
+- [ ] **View codes popup renders up to 5,000 barcodes at once** (`limit=5000`, unchanged). Large runs can make the browser slow. Suggest paging ("Load more") in a later UI pass or a server-side page size.
+
+- [ ] **QR → shipper → pallet links are not stored.** `codes` has only `mapped`, `mappedAt`, `mappedByUserId`, `locationId`. There is no parent/child link, so "which 12 QR are in shipper X" cannot be shown. Please confirm where the mobile app / mapping device / EXE saves the aggregation, and expose shipper/pallet counts and printed/verified counts per batch (the owner says this comes from the EXE). The Mapping page will add those columns once the API has them.
+- [ ] **Mapping status popup loads all codes of a batch in one request** (`/api/codes?batchId=…&limit=1000000`). For very large batches consider server-side paging.
+- [ ] **Customer scans: QR is sent only as the last 6 characters** (`...ABC123`), so the export cannot contain the full serial. Expose the full serial (or code id) in `/api/codes/scans` if the brand needs it in the CSV.
+- [ ] **Customer scans: pincode is stored (`zipCode`) but not returned** by `/api/codes/scans`. Add it if the page should show or filter by pincode (to be decided with the public verify page).
+- [ ] **Customer scans: no paging on the server** — `/api/codes/scans` returns every scan of the company in one response, and `scanDate` is a text field ("15 Jun 2024"), so date filtering happens in the browser. Fine for now; needs server paging + a real date column as volume grows.
+
+- [ ] **🔴 Product details must be SAVED and SHOWN — everything entered in the admin (owner requirement, 2026-11-23).**
+  - Owner rule: every product detail added in the admin must be stored in the DB and shown on the customer verify page (except packing ratio / shipper / pallet).
+  - **Entered in the admin but NEVER saved** (page state only, lost on save): **Antidote statement**, **Leaflet PDF**. Add columns to `products` + `POST/PUT /api/products` + OpenAPI.
+  - **Saved but NOT sent by the verify API** (`GET /api/codes/public/:serial`): `skuId`, `unit` (packaging type), `weightValue` + `weightUnit`, `hsnCode`, `cautionLogoUrl`, `labelPdfUrl`. Add them to the select.
+  - **Product logo is never sent:** the verify API returns `productLogoUrl` as a hard-coded SQL `null` (comment says "older deployed database"). Return `productsTable.productLogoUrl`.
+  - **Company website not sent:** add `companiesTable.companyUrl` to the verify response so the page can show "Made by … · <website>".
+  - **Company has no logo field.** The white-label page has no brand logo for the company itself; today it can only use the product logo or the company initials. Add `companies.logoUrl` (+ upload in Company settings) if the owner wants a company logo.
+  - Until this is done the redesigned page **hides** missing fields (no "N/A").
+- [ ] **🔴 Customer city is guessed wrongly by the server.** `getCityFromZip()` in `api-server/src/routes/codes.ts`:
+  - only knows 7 city names and 7 pincode prefixes;
+  - **any other 6-digit pincode is saved as "Singapore"** (e.g. 302001 Jaipur → Singapore);
+  - unknown text gets a **random city** from Mumbai / Singapore / Dubai / New Delhi / Pune (string hash);
+  - a full address uses its first comma part (often a street/area, not the city).
+  - So every city already stored in `customer_scans` (Customer Scan page, Dashboard scan map) is unreliable. Fix: accept `city` and `pincode` as separate parameters and store them as sent (or use a real pincode lookup). The redesigned page sends `"City, Pincode"` meanwhile, which the current function parses correctly. Old rows cannot be fixed.
+- [ ] **Customer email is sent but not stored** (`logCustomerScan` ignores it). Store it, or stop asking for it.
+- [ ] **Email OTP can be skipped** (owner accepted "email optional"): OTP only runs when an email is typed. If OTP must protect every scan, the backend needs another factor (e.g. mobile OTP).
+- [ ] **Custom company domains (white-label) need hosting setup:** each client domain (or subdomain) must point to the app with SSL, and `companies.companyUrl` must be filled, otherwise the QR link falls back to the ARIONTRA domain. Infra task, not UI.
+- [ ] **Every submit counts a scan:** `GET /api/codes/check/:serial` (page open) only reads, but each verify call (`GET /api/codes/public/:serial`) writes a scan and increments the counter. If the same customer submits twice (e.g. "Try again" after a network error), a genuine pack turns "Repeated". Suggest counting once per code + mobile within a short window. (Corrected 2026-11-23: an earlier note said page open/refresh counts; it does not.)
+
+- [ ] **Marketed By:** (1) products store the marketed by name as text; store `marketed_by_id` (or update products on rename) so a rename does not leave old names; (2) `DELETE /marketed-by/:id` should warn or block when products use the name; (3) add `requireModule("companies")` to `/marketed-by`; (4) reject a duplicate name in the same company.
+
+- [ ] 🔴 **`GET /api/system/info` returns all environment variables** (DB URL, `SESSION_SECRET`, `SMTP_PASS`). Send only a safe list (Node version, uptime, memory, a few non-secret keys).
+- [ ] 🔴 **Login-page "Hide developer & demo options" is per browser (localStorage).** Move it (and "Hide SSO") to `/api/system-config` so it applies to everyone; until then Demo Credentials show to all visitors.
+- [ ] **Company API key is never checked.** Either use it (e.g. `X-Api-Key` on partner endpoints) or hide the API key tab. Sending it as `Authorization: Bearer` today logs the call in as `demo_op`.
+- [ ] **Support widget** saves every check as a customer scan ("WidgetScan", 9999999999). Add a widget flag or a lookup-only endpoint.
+- [ ] **Locations:** contact person, email, country, ZIP and licence no. have no DB columns. Add them or keep them hidden.
+- [ ] **Settings save errors** are swallowed (`catch {}`); return an error so the UI can show it. (Owner, 2026-11-29: the redesign keeps this as it is for now.)
+- [ ] **Settings access:** the page and its saves are Super Master only, but §3a says Master gets Settings and Admin gets "own company settings". Needs a backend decision (per-company settings do not exist today); the UI keeps Super Master only (owner, 2026-11-29).
+
+### Codes, printing and shipper / pallet aggregation (owner walkthrough, 2026-11-28)
+
+Not UI work: nothing below was changed by the redesign. It records how the system works today (checked in the code), what is wrong, and what has to be built.
+
+**How the line works (owner)**
+- Two services: **non-GS1** (client has no GTIN; ARIONTRA makes the codes) and **GS1** (client has a GTIN and its codes follow GS1).
+- Unit level: a TIJ / Domino printer prints a DataMatrix on each pack from a spreadsheet (one row per code: code string + Batch No, MFG, Exp Date, MRP). Scanning it with a phone must open the customer verify page.
+- Shipper: holds a fixed number of packs (example label: `01 × 144 × 10 × 10 NOS` → 144 packs per shipper). Its label has SSCC, GTIN, batch, mfg/exp, count, "Shipper No. __ of __", weights, and two GS1-128 barcodes.
+- Pallet: holds shippers (example: Shipper Count 140). Label has SSCC, "Pallet No. __ of __", weight. A pallet is not mapped itself; scanning its barcode shows its shippers, scanning a shipper shows its packs.
+
+**What the code does today**
+
+| Where | What is produced | File |
+|---|---|---|
+| Stored code (`codes.rawString`) | GTIN product: `01<GTIN>21<serial><GS>10<batch><GS>11<mfg><GS>17<exp>`. No-GTIN product: `10<batch><GS>11<mfg><GS>17<exp><GS>21<serial>`. Serial = 9 random characters. | `api-server/src/lib/gs1.ts` |
+| Separator | `FNC1 = "<GS>"` — the **4-character text** `<GS>`, not the GS / FNC1 control character (ASCII 29). | `gs1.ts` line 3 |
+| SSCC (shipper/pallet) | `1` + 7-digit company prefix + **9 random digits** + check digit. | `gs1.ts` `generateSsccCode` |
+| Per-run CSV download (Generate Codes) | Columns: Serial Number / SSCC, Level, Raw GS1 String (with the `<GS>` text), Created At, Mapped, Location. **No verify URL, no Batch/MFG/Exp/MRP columns.** | `pages/production/codes.tsx` `handleDownloadBatch` |
+| DataMatrix shown in the admin (View codes) | URL mode OFF: `gs1datamatrix` (proper GS1, FNC1) — also used for no-GTIN codes. URL mode ON: plain `datamatrix` of `<companyUrl or site>/code/<GSTIN-BATCH-DDMMMYY-DDMMMYY-SERIAL>`. | `codes.tsx` `DataMatrixCanvas`, `getCustomFormattedCodeLink` |
+| URL mode | One system-wide setting (`datamatrixUrlMode`), not per product or per company. | `hooks/use-datamatrix-url-mode.ts` |
+| Shipper/pallet codes | Only created when Generate Codes uses level `shipper`/`pallet` (that field is now hidden; every new code is `unit`). No QR → shipper → pallet link is stored. | `routes/codes.ts`, `lib/db/src/schema/codes.ts` |
+
+**Problems found**
+1. **`<GS>` is text, not FNC1.** If the printer template does not turn `<GS>` into FNC1, every printed GS1 code is a non-GS1 DataMatrix (`]d1` instead of `]d2`), which a GS1 scanner rejects (ISO/IEC 15424). **To check now:** scan one printed pack with a GS1 scanner app; it must report `]d2` and FNC1 separators.
+2. **The verify URL and the GS1 data are never in the same code.** URL mode ON → plain DataMatrix with a custom URL (phone opens the page, but it is not GS1). URL mode OFF → GS1 data only (a phone camera shows text and opens nothing). A GS1 client who also wants customer verification cannot get both today.
+3. **No-GTIN codes are written in GS1 form but are not valid GS1.** GS1 requires AI (21) serial to go with AI (01) GTIN. These codes look like GS1 without being GS1.
+4. **The download is not the printer file.** The printer sheet needs the code string plus Batch No, MFG, Exp Date, MRP columns (and the URL for customer scans). The CSV has none of these, so the printer file is being made by hand somewhere. To confirm with the team: which file actually goes to the printer.
+5. **SSCC numbers can repeat.** The 9-digit serial reference is random (10⁹ values). With tens of thousands of shippers a repeat becomes likely; the insert then fails because `raw_string` is unique. SSCCs must come from a per-company counter.
+6. **No aggregation data.** There is no table linking packs → shipper → pallet, so "which packs are in shipper X", "Shipper No. 12 of 40" and the Summary report cannot be produced.
+
+**What to build**
+
+| # | Work | Who |
+|---|---|---|
+| 1 | Code format chosen **per product** by its existing Serialization mode: **GS1** → GS1 Digital Link URL `https://<company domain>/01/<GTIN>/21/<serial>?10=<batch>&17=<YYMMDD>` (phone opens the verify page, GS1 scanners read the data) or a `]d2` GS1 string where no web page is needed; **non-GS1** → plain DataMatrix with the verify URL, no GS1 AIs. | Backend |
+| 2 | Real FNC1 / GS (ASCII 29) in GS1 strings, or a printer-specific token agreed with the printer template — tested on a printed pack. | Backend + printer setup |
+| 3 | Verify page accepts the new URL form (`/01/<GTIN>/21/<serial>` as well as `/code/<…>`). | Backend + UI |
+| 4 | A **printer export** in the exact column layout the TIJ template uses (code string, URL, Batch No, MFG, Exp Date, MRP). | Backend (UI adds the button) |
+| 5 | **On-demand shipper SSCC:** when the line has scanned N packs (N = packing ratio, e.g. 144), the server issues the next SSCC from a per-company counter, links the N pack codes to it, and returns the label data; the EXE prints the label. Same for pallets after M shippers (e.g. 140). | Backend + EXE |
+| 6 | Aggregation table `parent_code_id, child_code_id, level, station, created_at`, plus: partial last shipper, label reprint (same SSCC), unpack (remove links). | Backend + EXE |
+| 7 | Copy the packing ratio onto the batch when its first codes are generated, so a later product edit does not change a running batch. | Backend |
+| 8 | Label data from the system: "Shipper No. X of Y" where Y = packs in the batch ÷ packing ratio (rounded up); `(02) GTIN + (37) count + (10) batch` barcode only for GS1 products. Weights stay manual until a scale is connected. | Backend + EXE |
+| 9 | `companies.companyPrefix` must be filled for every GS1 client (needed for SSCC). | Admin data |
+
+Do **not** pre-generate shipper codes when a product is added or edited: they belong to a batch, the real count is only known on the line (rejects, partial last shipper), and unused SSCCs are wasted.
+
+### Reports v2 — meaningful reports (owner approved the direction, 2026-11-28)
+
+**Why:** the operational pages answer "what is happening now". Reports must answer what a brand owner pays for: *where are fakes, what happened to a batch, how much did we produce, where do we sell* — over a period, across modules, as a file they can send (CSV and PDF). Rules: company-scoped, real data only, every report exportable.
+
+**Reports, in priority order**
+
+| # | Report | Answers | Built from | New API (all take `from`, `to`, `productId`; company-scoped) |
+|---|---|---|---|---|
+| 1 | **Brand protection** | Where are copies of my product? | `customer_scans`, `codes`, `products`, `batches` | `GET /api/reports/brand-protection` → totals (scans, codes scanned, repeated 2–5, suspicious 6+, codes seen in 2+ cities, **unknown codes scanned**), by month, by city, by product, top 20 suspicious codes with their scan history |
+| 2 | **Batch trace** (recall / regulator) | Give me the full story of batch X | `batches`, `codes`, mapping fields, `customer_scans`, later the aggregation table | `GET /api/reports/batch-trace/:batchId` → batch + product, generation runs, mapped count + first/last mapped + by location, shippers expected/done (after aggregation), customer scans (count, cities, repeated, suspicious), event timeline. UI: one-page "batch passport" with **Export PDF** |
+| 3 | **Production summary** | How much did we make this month? | `codes.created_at`, `codes.mapped_at` | `GET /api/reports/production?groupBy=day\|week\|month` → series of generated / mapped per period, by product, and the same numbers for the previous period (for "vs last month") |
+| 4 | **Audit log** (today's Mapping log, completed) | Who mapped what, when, where? | `codes` mapping fields, `users`, `locations` | Extend `GET /api/reports/marked-by` with `from`, `to`, `userId`, `locationId`, `productId`, `page`, `pageSize` → `{ rows, total }` (today: latest 500, no filters) |
+| 5 | **Market reach** | Where do customers scan my product? | `customer_scans` city / state | `GET /api/reports/market` → by state, by city, by month; UI map with the official India boundary (see Dashboard note) |
+
+**Must be fixed first (otherwise the reports are wrong)**
+1. **Customer city** — store `city` and `pincode` as sent, plus `state` (pincode lookup); stop `getCityFromZip()` guessing ("Singapore"). Reports 1 and 5 depend on it.
+2. **Unknown codes** — today a scan of an unknown code inserts a placeholder code under the **first product in the database** (any company). Store these in their own table (`unknown_code_scans`: raw code, host/domain, customer fields, time) and attach them to the company by the domain the page was opened on. Report 1 depends on it.
+3. **Real scan date** — `customer_scans.scan_date` is text ("15 Jun 2024"); filter and group on `created_at` instead.
+4. **Indexes** for period queries: `codes(created_at)`, `codes(mapped_at)`, `customer_scans(created_at)`, `customer_scans(code_id)`.
+5. **Batch trace shippers** need the aggregation table (§4 "Codes, printing and shipper / pallet aggregation").
+
+**UI (frontend, after the APIs exist):** Reports page becomes a list of report cards (1–5); each report has period picker (This month / Last month / Last 90 days / Custom), product filter, summary boxes, one chart, one table, **Export CSV** and **Export PDF** (print-friendly page). The three current tabs stay until v2 replaces them.
+
+### Product / Dev team: answers needed
+- [ ] Does the `passkeys` table have any rows? If yes, real users sign in with passkeys, so "Sign In with Passkey" must stay reachable for them.
+- [ ] Does any device or app outside this repo (for example the mobile app in `MOBILE_API_SYNC_GUIDE.md`, or scanners and terminals) use the device-code login (`/api/auth/device/*` + `/activate`)? If yes, `/activate` must stay.
+- [ ] Rename the remaining visible "TracelyTag" / "TraclyTag" texts to "ARIONTRA" on redesigned screens? Text only, owner to approve. Known places:
+  - the Reset popup ("TracelyTag Security Protocol");
+  - the Passkey popup ("RP: TraclyTag");
+  - the Activate page ("your TraclyTag account");
+  - the "Feature Locked" popup ("TracelyTag website").
+
+---
+
+## 5. Planned: hide, don't delete
+
+The owner wants these hidden for now, to be brought back only if needed. The plan is to put them behind the existing developer-options switch (`useDevOptionsVisibility`, hidden by default), so no code is deleted and it is fully reversible.
+
+| Item | Today | Plan |
+|---|---|---|
+| Sign In with Passkey | already dev-only | keep dev-only |
+| Device Sim / Device Code drawer | already dev-only | keep dev-only |
+| "Use Passkey" on Company Registration | **visible to everyone** | move behind dev options, after the §4 answers |
+| `/activate` route | reachable by URL, no menu link | keep the route (removing it = removing functionality); decide after the §4 answers |
+
+---
+
+## 6. Existing bugs found (NOT fixed: outside UI scope)
+
+Found while redesigning. Reported here for the dev team.
+
+- **OTP inputs:** typing into a box out of order shifts the digits (string split/join).
+- **Forgot Password popup:**
+  - "Update Password & Sign In" only closes the popup and pre-fills the username; it does not sign in.
+  - One eye icon toggles both password fields.
+  - "Contains numbers and letters" is shown but not enforced.
+  - `forgotPasswordSuccess` is stored but never shown.
+- **Device Code drawer:**
+  - Closing it with X or the backdrop does not stop polling; only "Close Terminal" does.
+  - The link always shows `/activate`, because the API's `verification_uri` is only logged.
+- **Activate page:**
+  - "Requested By: Smart Terminal Simulator" is hard-coded.
+  - The device status returned by the API is never used.
+  - The 8-character toast can never show, because the button stays disabled until 8 characters are entered.
+- **App Shell:**
+  - The "Feature Locked" popup can never appear, because locked items are already filtered out of the list.
+  - On `/reports` the header hides username, role and Log out.
+  - "Create Tenant" and the bell show for every role.
+  - "Deployments" and "Health" do nothing.
+  - The upgrade link is hard-coded to `localhost:5000/pricing`.
+  - The impersonation banner says "client admin" while the badge says "manager".
+- **Customer verify page (existing):** "Verify Another Package" re-opens the form for the same code and logs another scan; footer links (Contact Support, Privacy Policy, Report Issue) go to `#`; "SCAN SESSION #TT-…" and "AES-256 BIT" lines are decoration; "Location Access" toggle is not sent anywhere; the result screen says "Verified dynamically via TraclyTag GS1 Registry".
+- **Login status line:** "GLOBAL SYSTEM STATUS: NOMINAL" and "TZ: UTC+00:00" are hard-coded text, not real status.
+
+---
+
+## 7. How to test locally (before merge)
+
+1. Check out `ui-redesign`, run `pnpm install`, then start the frontend and API as usual.
+2. **Sign In:**
+   - Log in with a demo user. Turn on dev options to see the demo credentials.
+   - Try a wrong password and check the error toast.
+   - Type a 4-digit Location and check the pincode error.
+   - Leave Location empty and check that login works.
+3. **Registration:**
+   - Submit the form empty and check that every field shows its error.
+   - Register a new company and check that the account is created and you are redirected.
+4. **OTP:** log in as a user with OTP enabled:
+   - typing moves to the next box and Backspace moves back;
+   - the timer counts down;
+   - Resend Code stays disabled until the timer reaches 0:00;
+   - Verify signs in and Cancel returns to Sign In;
+   - the digit cells and the ring in the illustration follow the typed code and the timer.
+5. **Forgot Password popup:**
+   - Step 1 sends instructions and moves to step 2 (the progress bar fills).
+   - In step 2, the button stays disabled until both passwords match (minimum 6 characters).
+   - "Didn't get code? Resend" goes back to step 1.
+   - "Open Reset Page" opens `/reset-password` in a new tab.
+6. **Reset Password page:**
+   - The page opened without a token shows the code field; with `?token=…` the field is hidden.
+   - The rule ticks turn green as the conditions are met.
+   - An error shows the red alert.
+   - On success the green check appears, and "Proceed to Sign In" goes to `/login`.
+7. **Other flows:** "Use Passkey" opens the passkey flow.
+8. **Sidebar** (log in as super_master, master, admin and a manager/client_admin user):
+   - The items shown per role are the same as on `main`.
+   - The active item is highlighted.
+   - Collapse/expand works and survives a page reload.
+   - In collapsed mode, the tooltips show on hover.
+   - A company on a lower plan sees locked items with the amber lock, and clicking one opens "Feature Locked".
+8b. **App frame v2** (log in as super_master, master, admin and a manager/client_admin user):
+   - Sidebar items per role are the same as on `main`; locked items still open "Feature Locked".
+   - Collapse/expand (button next to the logo, or click the symbol when collapsed) works and survives a reload.
+   - The workspace block shows "Global Admin" or the company name; clicking the user block opens `/profile`; Logout works.
+   - Old pages (Batches, Users, …) still look and scroll as before inside the white sheet.
+   - `/reports` still shows its own top bar (search, alerts, Create Tenant). On mobile the old header + menu still work.
+8c. **Products list:**
+   - Search, Category, Filters (Marketed By, Min/Max MRP), chips and "Clear All Filters" give the same results as on `main`.
+   - Export XLSX exports the filtered list with the same columns.
+   - Sorting (click a column header: asc → desc → off) and pagination work; clicking a row or the edit icon opens Edit.
+   - Empty list and "no match" states show correctly.
+8d. **Add Product:**
+   - Submit empty: Company (master), Product name, Marketed by and MRP show errors; nothing is created.
+   - Create a product as super_master (GS1 radio cards) and as admin (read-only mode); check the saved values on `main`'s API/DB match what was typed.
+   - Uploads: product logo, Label PDF, Leaflet PDF (spinner, then file name; trash removes it).
+   - QR calculator: 1 shipper = 2 QR, 1 pallet = 1 shipper, request 1 shipper + 1 pallet → total 2. 12 / 24 with 10 shippers + 5 pallets → total 1,440.
+   - Toggle the packaging-hierarchy visibility option: Packing ratio, calculator and the QR card hide.
+8e. **Edit Product:**
+   - Only SAP description, Caution logo, Packing ratio, Product logo and Label PDF can be changed; the rest is in "Locked details".
+   - Each section Save asks for the configured confirmations and saves; "Update Product" saves and returns to the list.
+   - After an upload, "Unsaved changes" shows and leaving the page asks for confirmation (same as before).
+8f. **Batches list:**
+   - Search, product dropdown (type to search), Date filters (type `DD/MM/YYYY` or pick; "To" can't be before "From"), chips and Clear give the same results as on `main`.
+   - A batch whose expiry date is before today shows **Expired** (red); others **Activated**. Export XLSX shows the same.
+   - Sorting and pagination work; rows have no actions.
+8g. **Add Batch:**
+   - Submit empty: product, batch number, mfg and expiry show the existing errors.
+   - Type a future mfg date → "Manufacturing date can't be in the future"; type `31/02/2026` → "Enter a valid date"; expiry before mfg → error. Calendar greys out the same dates.
+   - Create a batch and check it appears in the list with the right dates.
+8h. **Generate Codes list:** same rows as `main`; a batch generated twice shows Run 1 / Run 2; newest first; batch filter shows only batches with codes; Download gives **all** codes of that run (check a run above 5,000); View popup Grid/List/columns/copy/links work and its footer download works.
+8i. **Generate Codes form:** one Product field (search by name or SKU); batch auto-select rules as before; expired batch shows the warning; quantity 0 / 1,00,001 show errors; while generating the button is disabled and pressing Enter again does nothing; on success it goes to the list. Above 5,000 the API currently returns an error (see §4).
+8j. **Mapping Code:** same numbers as `main`; chips and group/all toggle; filters change the summary boxes ("· filtered"); a product with 2+ batches shows a header row that opens/closes; Refresh reloads; **View status** opens the popup with all codes (check a batch above 5,000), tabs, serial search and Load more; no "Map" button anywhere.
+8k. **Customer Scan Log:** same codes and counts as `main`; each KPI card filters the table and shows as selected; Multiple cities lists only codes seen in 2+ cities; date range (type and pick, quick 7/30/90) filters by last scan; pagination moves 10 at a time; Show numbers toggles the mobile mask in the table and the drawer; History opens the drawer (2–5 scans say "Repeated scan", not "FAILED SCAN"); Export all = every scan, Export filtered = only the current filter; open the CSV in Excel and check names/cities with Hindi text.
+8l. **Customer Verify page** (on a phone, `/code/<serial>`):
+   - On a company domain (`companies.companyUrl` = the host): green strip + "Check the website" step; "No" → warning; "Yes" → form. On any other host: neutral strip, form directly.
+   - Submit empty → inline errors. Mobile `1234567890` → error. Email typed → "Send code" → 6 boxes (paste works) → wrong code shows the API error under the boxes. Email empty → no OTP.
+   - "Use my current location" fills city + pincode; in Customer Scan the stored city is the typed/GPS city (not "Singapore").
+   - Genuine (first scan) / Scanned before (scan again) / Not found (bad serial) screens; English ↔ हिंदी switch, choice kept after reload.
+8m. **Reports:** sidebar "Reports" opens Stock by batch (not the 2024 sample page); no Overview/Deployments/Health header on desktop. Stock numbers match the old `/reports/stock` API; product and date filters reload it. Code runs: one row per generation with date/time. Mapping log: latest 500, search by user or code, date range filters those 500. Each tab exports CSV with the same columns as before (+ SKU). `/reports/product` and `/reports/marked-by` open their tabs.
+8n. **Profile** (`/profile`): fields are filled from the signed-in user; **Save changes** in the header saves username / email / phone (same toast as before); username under 3 characters, a new password without the current one, under 6 characters or not matching the confirm field each show the error under the field; after a password change the three password fields are cleared. Admin / Manager of a company with a plan see the Company plan card with the real plan, status and end date; Master / Super Master do not. The page scrolls inside the sheet with the header staying on top.
+8o. **Settings** (`/settings`):
+   - As super_master: 5 numbered cards in 2 columns, 10 settings. Each switch shows the current value after a reload (server ones come from `/api/system-config`).
+   - Turn each "All users" switch on/off, log in as another user in another browser and check the effect (OTP at sign-in, customer OTP, DataMatrix link, packaging hierarchy in Add Product, packaging level, Mapping Code in the sidebar).
+   - "This browser only" switches (dev options, SSO, recent serialization) change only this browser; another browser still sees the old value.
+   - Confirmations: pick 3 times, open Edit Product, save a section and confirm 3 times; the menu opens below the box and stays on the page.
+   - As master / admin / manager: the lock empty state shows and no switches.
+9. **Visual checks:** at 1440×900 and 1280×800, the logo, icons and both illustrations animate; switching Sign In ↔ Registration crossfades.
+10. Run `pnpm run typecheck` from the repo root (it builds the shared libs first) and confirm there are no errors.
+
+---
+
+## 8. Change log
+
+| Date | Commit | Summary |
+|---|---|---|
+| 2026-11-21 | `defe463` | Login & Company Registration redesign (ARIONTRA) |
+| 2026-11-22 | `65651d4` | Text fixes: AES-256, ARIONTRA email placeholder |
+| 2026-11-22 | `d39ee44` | Added this UI-REDESIGN.md log |
+| 2026-11-22 | `aa67c62` | OTP / Security Code view redesign |
+| 2026-11-22 | `3ecc898` | Forgot Password popup + Reset Password page redesign |
+| 2026-11-22 | `f62f1af` | Desktop sidebar redesign (App Shell) |
+| 2026-11-22 | `94d32dd` | Dark mode removed (theme toggle deleted, toasts light) |
+| 2026-11-22 | `a493ae2` | App frame v2: sidebar + workspace + user block, floating sheet, desktop header removed (except /reports) |
+| 2026-11-22 | `77a4be6` | Products list redesign (sorting + pagination client-side) |
+| 2026-11-22 | `a2649d7` | Add / Edit Product redesign, QR calculator, owner edit locks (packing ratio editable) |
+| 2026-11-23 | `f783ae7`, `a536ffe` | README: batch status from expiry, expired-batch validation missing (backend), batches never edited/deleted |
+| 2026-11-23 | `5bff63a` | Shared pickers: typed DateField, searchable ComboBox, SelectMenu |
+| 2026-11-23 | `c993ada` | Batches list redesign + status from expiry date |
+| 2026-11-23 | `f05ae86` | Add Batch redesign (typed dates, searchable product) |
+| 2026-11-23 | `06ac66a` | ComboBox footer count ignores the "All …" option |
+| 2026-11-23 | `7089d69` | Generate Codes list + View popup redesign; full CSV download per run |
+| 2026-11-23 | `ec86f64` | Generate Codes form: one product field, 1 lakh limit, no double submit, level hidden |
+| 2026-11-23 | `153d495` | Mapping Code: monitoring only, admin Map wizard hidden, status popup with search + Load more |
+| 2026-11-23 | `c6aeff9` | Customer Scan Log redesign: KPI filter cards, top cities, real date range + pagination, masked mobile, export all / filtered |
+| 2026-11-23 | (docs) | Customer Verify page decisions; product details must be saved + shown; city-guess bug; verify API gaps |
+| 2026-11-23 | `e8cfbfa` | Customer Verify page redesign: white-label, website check, City + Pincode, email optional, +91 rule, English/Hindi labels |
+| 2026-11-28 | (docs) | Codes, printing and shipper/pallet aggregation: findings and what to build; Production Summary decisions |
+| 2026-11-28 | (docs) | Production Summary design approved (shipper only; expected = codes ÷ packing ratio; code waits for aggregation data) |
+| 2026-11-28 | `b694319` | Reports: one page with 3 real reports (stock, code runs, mapping log); sample-data page and fake header hidden; Reports v2 plan |
+| 2026-11-28 | `73020bf` | Roles & access table; sign-up user is Admin; API: company add = masters, delete = super master, Managers cannot manage users, users cannot be moved across companies; Bearer-token and cookie-secret risks flagged |
+| 2026-11-28 | (docs) | Companies: design approved, findings and plan written; code not changed (owner); preview HTML added under `design-previews/` |
+| 2026-11-28 | (docs) | Marketed By: findings and design preview (masters see other companies' names in the dropdown; rename/delete do not touch products), senior UI review fixes; Companies preview popup fix; code not changed |
+| 2026-11-29 | (docs) | Users, Locations, Profile, Settings, System, Support: findings, one design preview, backend items (env leak, per-browser login settings, unused API key, widget scans); code not changed |
+| 2026-11-29 | `20e00cb` + next | Profile redesign (frame v2): same form, fields, validation and API; plan card only for company users with a plan; `/profile` added to AppLayout v2 pages |
+| 2026-11-29 | `ded4fde` | Settings redesign (redo; earlier commits were never pushed and lost): same 10 settings, hooks and API; 5 numbered groups with All users / This browser only tags; SelectMenu instead of native select; lock state for non-Super Master |

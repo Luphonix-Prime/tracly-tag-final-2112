@@ -10,7 +10,8 @@ import {
   QrCode, Loader2, MapPin, Mail, Lock, User, Phone, 
   Building2, Globe, Fingerprint, Laptop, X, Check, 
   ExternalLink, RefreshCw, Terminal, TerminalSquare, ShieldAlert,
-  Eye, EyeOff, KeyRound, Sparkles, CheckCircle2
+  Eye, EyeOff, KeyRound, Sparkles, CheckCircle2,
+  ArrowRight, FileText, House, LocateFixed, ShieldCheck, Clock
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -24,26 +25,43 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useDevOptionsVisibility } from "@/hooks/use-dev-options-visibility";
+import { SIGNIN_SCENE_SVG, SIGNUP_SCENE_SVG, OTP_SCENE_SVG } from "@/components/auth/authIllustrations";
+import "./login-redesign.css";
+
+const PINCODE_RE = /^[1-9][0-9]{5}$/;
+const MOBILE_RE = /^[6-9][0-9]{9}$/;
+const GST_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username or email is required"),
   password: z.string().min(1, "Password is required"),
-  location: z.string().optional(),
+  location: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => !v || PINCODE_RE.test(v), "Enter a valid 6-digit pincode"),
 });
 
 const signUpSchema = z.object({
+  fullName: z.string().trim().min(1, "Full name is required"),
   username: z.string().trim().min(1, "Username is required"),
   email: z.string().trim().email("Invalid email address"),
   password: z.string().min(6, "Password must be at least 6 characters"),
-  phone: z.string().trim().min(1, "Phone number is required"),
+  phone: z.string().trim().regex(MOBILE_RE, "Enter a valid 10-digit mobile number"),
   companyName: z.string().trim().min(1, "Company Name is required"),
+  gstNumber: z.string().trim().toUpperCase().regex(GST_RE, "Enter a valid 15-character GST number"),
   companyEmail: z.string().trim().email("Invalid company email"),
+  companyAddress: z.string().trim().min(1, "Company address is required"),
   companyWebsiteUrl: z.string().trim().min(1, "Website URL is required"),
-  location: z.string().trim().min(1, "Session location is required"),
+  location: z.string().trim().regex(PINCODE_RE, "Enter a valid 6-digit pincode"),
 });
+
+// UI helpers for the redesigned auth form (presentation only)
+const digitsOnly = (v: string) => v.replace(/\D/g, "");
+const fieldCls = (fs: { error?: unknown; isTouched?: boolean; isDirty?: boolean }) =>
+  `ari-f${fs.error ? " bad" : fs.isTouched && fs.isDirty ? " okv" : ""}`;
 
 export default function Login() {
   const [, setLocation] = useLocation();
@@ -235,6 +253,22 @@ export default function Login() {
     return `${name.slice(0, 3)}***@${domain}`;
   };
 
+  // Decorative only: mirror the OTP timer and typed digits in the illustration.
+  const otpSceneRef = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const svg = otpSceneRef.current;
+    if (!svg) return;
+    const left = Math.min(Math.max(timer, 0), 300) / 300;
+    for (let i = 1; i <= 6; i++) {
+      svg.querySelector(`.sc${i}`)?.classList.toggle("on", !!enteredOtp[i - 1]);
+    }
+    svg.querySelector(".ari-otp-prog")?.setAttribute("width", (138 * left).toFixed(1));
+    const ring = svg.querySelector<SVGCircleElement>(".ari-otp-ring");
+    if (ring) ring.style.strokeDashoffset = (106.8 * (1 - left)).toFixed(2);
+    const time = svg.querySelector(".ari-otp-time");
+    if (time) time.textContent = formatTime(Math.max(timer, 0));
+  }, [timer, enteredOtp, otpRequired]);
+
   const handleOtpChange = (val: string, index: number) => {
     if (val && !/^[0-9]$/.test(val)) return;
     
@@ -300,12 +334,15 @@ export default function Login() {
   const signUpForm = useForm<z.infer<typeof signUpSchema>>({
     resolver: zodResolver(signUpSchema),
     defaultValues: {
+      fullName: "",
       username: "",
       email: "",
       password: "",
       phone: "",
       companyName: "",
+      gstNumber: "",
       companyEmail: "",
+      companyAddress: "",
       companyWebsiteUrl: "",
       location: "",
     },
@@ -362,33 +399,20 @@ export default function Login() {
           if (!response.ok) throw new Error("Geocoding failed");
 
           const data = await response.json();
-          const address = data.display_name || 
-            (data.address ? `${data.address.city || data.address.town || ""}, ${data.address.state || ""}, ${data.address.country || ""}`.trim() : null);
+          const pincode = digitsOnly(String(data?.address?.postcode || "")).slice(0, 6);
 
-          if (address) {
+          if (PINCODE_RE.test(pincode)) {
             if (formType === "login") {
-              loginForm.setValue("location", address);
+              loginForm.setValue("location", pincode, { shouldValidate: true });
             } else {
-              signUpForm.setValue("location", address);
+              signUpForm.setValue("location", pincode, { shouldValidate: true });
             }
-            toast.success("Location auto-fetched successfully");
+            toast.success("Pincode auto-fetched successfully");
           } else {
-            const coords = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
-            if (formType === "login") {
-              loginForm.setValue("location", coords);
-            } else {
-              signUpForm.setValue("location", coords);
-            }
-            toast.success("Coordinates auto-fetched");
+            toast.error("Could not detect a pincode. Please enter it manually.");
           }
         } catch (err) {
-          const coords = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
-          if (formType === "login") {
-            loginForm.setValue("location", coords);
-          } else {
-            signUpForm.setValue("location", coords);
-          }
-          toast.success("Coordinates fetched (Geocoding unavailable)");
+          toast.error("Could not detect a pincode. Please enter it manually.");
         } finally {
           setIsFetchingLocation(false);
         }
@@ -424,9 +448,13 @@ export default function Login() {
           setOtpRequired(true);
           setTempUserId(data.userId);
           setUserEmail(data.email);
-          setSimulatedOtp(data.otpCode);
+          setSimulatedOtp(data.otpCode || "");
           setTimer(300);
-          toast.info(`OTP sent! (Simulated: ${data.otpCode})`);
+          toast.info(
+            data.otpCode
+              ? `OTP sent! (Simulated: ${data.otpCode})`
+              : `Verification code sent to ${maskEmail(data.email)}`,
+          );
           return;
         }
         if (values.location) {
@@ -453,6 +481,9 @@ export default function Login() {
       companyName: values.companyName.trim(),
       companyEmail: values.companyEmail.trim(),
       companyWebsiteUrl: values.companyWebsiteUrl.trim(),
+      // NOTE: fullName, gstNumber, companyAddress are collected by the UI but are
+      // not part of the current register API (RegisterBody). Saving them needs a
+      // separate, approved backend change.
     };
     registerMutation.mutate({ data: signUpData }, {
       onSuccess: () => {
@@ -811,548 +842,371 @@ export default function Login() {
   };
 
   return (
-    <div className="relative h-screen w-full flex flex-col bg-midnight-navy text-white selection:bg-safety-blue selection:text-white overflow-y-auto overflow-x-hidden">
-      {/* Technical Background Canvas */}
-      <div className="fixed inset-0 industrial-grid pointer-events-none z-0"></div>
-      <div className="fixed inset-0 bg-gradient-to-tr from-midnight-navy via-transparent to-midnight-navy opacity-60 pointer-events-none z-0"></div>
-
-      <div className="absolute top-4 right-4 z-20 flex gap-2">
-        <ThemeToggle />
-      </div>
-
-      {/* Main Content Area */}
-      <main className="flex-grow flex items-center justify-center relative z-10 px-4 md:px-8 py-4 md:py-6">
-        <div className="w-full max-w-[440px]">
-          {/* Card */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl rounded-lg overflow-hidden transition-all duration-300">
-            <div className="p-5 md:p-6.5">
-              <motion.div
-                variants={containerVariants}
-                initial="hidden"
-                animate="visible"
-                className="flex flex-col gap-6"
+    <div className={`ari-login relative h-screen w-full flex flex-col overflow-y-auto overflow-x-hidden`}>
+      <div className="ari-wrap">
+        <div className={`ari-box${authMode === "signup" && !otpRequired ? " wide" : ""}${otpRequired ? " otp" : ""}`}>
+          {/* ---------- Form side ---------- */}
+          <section className="ari-side">
+            {!hideDevOptions && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDeviceSimulatorOpen(true);
+                  startDeviceFlow();
+                }}
+                className="ari-devsim"
               >
-                {/* Logo branding block */}
-                <motion.div variants={itemVariants} className="flex flex-col items-center mb-3 w-full relative">
-                  <div className="flex items-center gap-2 mb-1.5 justify-center">
-                    <img src="/logo.png" alt="TracelyTag Logo" className="h-9 object-contain" />
-                  </div>
-                  <div className="h-px w-12 bg-safety-blue mb-3"></div>
-                  <h1 className="text-sm font-bold text-midnight-navy dark:text-white uppercase tracking-widest">
-                    {otpRequired ? "Security Code" : "Terminal Access"}
-                  </h1>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 text-center">
-                    {otpRequired 
+                <Laptop className="h-3.5 w-3.5" />
+                Device Sim
+              </button>
+            )}
+            <div className="ari-col">
+              <img src="/ariontra-logo.png" alt="ARIONTRA" className="ari-logo" />
+              {(otpRequired || authMode === "signup") && (
+                <>
+                  <h1 className="ari-title">{otpRequired ? "Security Code" : "Company Registration"}</h1>
+                  <p className="ari-sub">
+                    {otpRequired
                       ? `Enter the verification code sent to ${maskEmail(userEmail)}`
-                      : authMode === "login" 
-                        ? "Enter your credentials to access the security layer." 
-                        : "Register your account and company details to get started."}
+                      : "Register your account and company details to get started. (All details are mandatory)"}
                   </p>
-                  
-                  {!hideDevOptions && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setIsDeviceSimulatorOpen(true);
-                        startDeviceFlow();
-                      }}
-                      className="absolute right-0 top-0 h-8 text-[9px] rounded-full border-safety-blue/30 text-safety-blue hover:bg-safety-blue/10 bg-transparent cursor-pointer"
-                    >
-                      <Laptop className="h-3 w-3 mr-1" />
-                      Device Sim
-                    </Button>
-                  )}
-                </motion.div>
+                </>
+              )}
 
-                {/* Forms Area */}
-                <motion.div variants={itemVariants} className="w-full">
-                  {otpRequired ? (
-                    <motion.div
-                      key="otp-card"
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
-                      className="space-y-6"
-                    >
-                      <div className="text-center space-y-2">
-                        <div className="w-12 h-12 rounded-full bg-safety-blue/10 border border-safety-blue/20 flex items-center justify-center text-safety-blue mx-auto">
-                          <span className="material-symbols-outlined text-[24px]">lock</span>
-                        </div>
-                        <h2 className="text-lg font-bold text-midnight-navy dark:text-white">Enter Verification Code</h2>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          We sent a 6-digit OTP code to <span className="font-semibold text-midnight-navy dark:text-slate-200">{maskEmail(userEmail)}</span>. It will expire in 5 minutes.
+              {otpRequired ? (
+                <div className="ari-form">
+                    <div className="ari-otp ari-enter">
+                      <div className="ari-otp-head">
+                        <span className="ari-badge"><Lock /></span>
+                        <h2>Enter Verification Code</h2>
+                        <p className="ari-hint">
+                          We sent a 6-digit OTP code to <b>{maskEmail(userEmail)}</b>. It will expire in 5 minutes.
                         </p>
                       </div>
 
-                      <form onSubmit={handleOtpSubmit} className="space-y-6">
-                        <div className="flex justify-center gap-2">
+                      <form onSubmit={handleOtpSubmit} className="ari-otp-form">
+                        <div className="ari-cells">
                           {Array.from({ length: 6 }).map((_, idx) => (
                             <input
                               key={idx}
                               id={`otp-${idx}`}
                               type="text"
+                              inputMode="numeric"
+                              autoComplete={idx === 0 ? "one-time-code" : "off"}
+                              aria-label={`Digit ${idx + 1}`}
+                              autoFocus={idx === 0}
                               maxLength={1}
                               value={enteredOtp[idx] || ""}
                               onChange={(e) => handleOtpChange(e.target.value, idx)}
                               onKeyDown={(e) => handleOtpKeyDown(e, idx)}
-                              className="w-11 h-12 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-center font-mono font-bold text-lg text-midnight-navy dark:text-white focus:border-safety-blue focus:ring-1 focus:ring-safety-blue outline-none transition-all"
+                              className={`ari-cell${enteredOtp[idx] ? " on" : ""}`}
                             />
                           ))}
                         </div>
 
-                        <div className="flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
-                          <span>Expires in: <span className="font-mono text-safety-blue font-semibold">{formatTime(timer)}</span></span>
+                        <div className="ari-meta">
+                          <span className={`ari-exp${timer <= 0 ? " out" : ""}`}>
+                            <Clock />
+                            Expires in: <b>{formatTime(Math.max(timer, 0))}</b>
+                          </span>
                           <button
                             type="button"
                             onClick={handleResendOtp}
                             disabled={timer > 0 || isVerifyingOtp}
-                            className="text-safety-blue hover:text-safety-blue/80 font-bold transition-all disabled:opacity-40"
+                            className="ari-link sm ari-resend"
                           >
+                            <RefreshCw />
                             Resend Code
                           </button>
                         </div>
 
-                        <div className="flex flex-col gap-2.5">
-                          <Button
+                        <div className="ari-btns">
+                          <button
                             type="submit"
                             disabled={isVerifyingOtp || enteredOtp.length < 6}
-                            className="w-full h-12 rounded-lg text-white bg-safety-blue hover:bg-primary transition-all shadow-sm text-sm font-semibold cursor-pointer active:scale-[0.98]"
+                            className="ari-btn"
                           >
-                            {isVerifyingOtp ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Verify & Authenticate"}
-                          </Button>
-                          <Button
+                            {isVerifyingOtp ? <Loader2 className="ari-spin" /> : (<><span>Verify &amp; Authenticate</span><ArrowRight className="arr" /></>)}
+                          </button>
+                          <button
                             type="button"
-                            variant="outline"
                             onClick={() => {
                               setOtpRequired(false);
                               setEnteredOtp("");
                             }}
-                            className="w-full h-12 rounded-lg border-slate-200 dark:border-slate-800 bg-transparent text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-midnight-navy dark:hover:text-white font-medium text-xs cursor-pointer"
+                            className="ari-btn-o"
                           >
                             Cancel
-                          </Button>
+                          </button>
                         </div>
                       </form>
-                    </motion.div>
-                  ) : authMode === "login" ? (
-                    <Form {...loginForm}>
-                      <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
-                        <FormField
-                          control={loginForm.control}
-                          name="username"
-                          render={({ field }) => (
-                            <FormItem className="space-y-2">
-                              <FormLabel className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1 uppercase">
-                                <span className="material-symbols-outlined text-[14px]">account_circle</span>
-                                EMAIL / USERNAME
-                              </FormLabel>
-                              <div className="flex items-center w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 h-12 rounded-lg overflow-hidden pl-4 pr-2 gap-3 focus-within:border-safety-blue focus-within:ring-1 focus-within:ring-safety-blue/20 transition-all">
-                                <FormControl>
-                                  <Input 
-                                    placeholder="sys_admin_01 or admin@tracelytag.com" 
-                                    className="bg-transparent border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm font-mono tracking-wide w-full h-full p-0 text-midnight-navy dark:text-white placeholder-slate-400" 
-                                    {...field} 
-                                  />
-                                </FormControl>
-                              </div>
-                              <FormMessage className="ml-1 text-[10px]" />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={loginForm.control}
-                          name="password"
-                          render={({ field }) => (
-                            <FormItem className="space-y-2">
-                              <div className="flex justify-between items-center">
-                                <FormLabel className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1 uppercase">
-                                  <span className="material-symbols-outlined text-[14px]">lock</span>
-                                  PASSWORD
-                                </FormLabel>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setIsForgotPasswordOpen(true);
-                                    setForgotPasswordStep("request");
-                                    setForgotPasswordError(null);
-                                    setForgotPasswordSuccess(null);
-                                    const currentUsername = loginForm.getValues("username");
-                                    if (currentUsername) setResetIdentifier(currentUsername);
-                                  }}
-                                  className="text-[11px] font-bold tracking-wider text-safety-blue hover:underline transition-all uppercase cursor-pointer"
-                                >
-                                  Forgot Password?
-                                </button>
-                              </div>
-                              <div className="relative flex items-center w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 h-12 rounded-lg overflow-hidden pl-4 pr-3 gap-2 focus-within:border-safety-blue focus-within:ring-1 focus-within:ring-safety-blue/20 transition-all">
-                                <FormControl>
-                                  <Input 
-                                    type={showPassword ? "text" : "password"} 
-                                    placeholder="••••••••••••" 
-                                    className="bg-transparent border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm font-mono tracking-wide flex-1 h-full p-0 text-midnight-navy dark:text-white placeholder-slate-400" 
-                                    {...field} 
-                                  />
-                                </FormControl>
-                                <button
-                                  type="button"
-                                  onClick={() => setShowPassword((prev) => !prev)}
-                                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-md transition-colors cursor-pointer shrink-0 focus:outline-none flex items-center justify-center"
-                                  title={showPassword ? "Hide password" : "Show password"}
-                                >
-                                  {showPassword ? (
-                                    <EyeOff className="h-4 w-4" />
-                                  ) : (
-                                    <Eye className="h-4 w-4" />
-                                  )}
-                                </button>
-                              </div>
-                              <FormMessage className="ml-1 text-[10px]" />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={loginForm.control}
-                          name="location"
-                          render={({ field }) => (
-                            <FormItem className="space-y-2">
-                              <FormLabel className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1 uppercase">
-                                <span className="material-symbols-outlined text-[14px]">location_on</span>
-                                SESSION LOCATION
-                              </FormLabel>
-                              <div className="flex items-center w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 h-12 rounded-lg overflow-hidden pl-4 pr-1 gap-3 focus-within:border-safety-blue focus-within:ring-1 focus-within:ring-safety-blue/20 transition-all">
-                                <FormControl>
-                                  <Input 
-                                    placeholder="Start location (optional)" 
-                                    className="bg-transparent border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm tracking-wide w-full h-full p-0 text-midnight-navy dark:text-white placeholder-slate-400" 
-                                    {...field} 
-                                  />
-                                </FormControl>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => fetchLocationAutomatically("login")}
-                                  disabled={isFetchingLocation}
-                                  title="Fetch Location Automatically"
-                                  className="shrink-0 h-8 w-8 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
-                                >
-                                  {isFetchingLocation ? (
-                                    <Loader2 className="h-4 w-4 animate-spin text-safety-blue" />
-                                  ) : (
-                                    <span className="material-symbols-outlined text-[16px] text-slate-500 dark:text-slate-400">my_location</span>
-                                  )}
-                                </Button>
-                              </div>
-                              <FormMessage className="ml-1 text-[10px]" />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        <div className="flex flex-col gap-2.5 mt-3">
-                          <Button 
-                            type="submit" 
-                            className="w-full h-12 rounded-lg text-white bg-safety-blue hover:bg-primary transition-all shadow-sm text-sm font-semibold cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2"
-                            disabled={loginMutation.isPending}
-                          >
-                            {loginMutation.isPending ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <>
-                                Sign In
-                                <span className="material-symbols-outlined text-[18px]">login</span>
-                              </>
-                            )}
-                          </Button>
-                          {!hideDevOptions && (
-                            <Button
+                    </div>
+                </div>
+              ) : authMode === "login" ? (
+                <Form {...loginForm}>
+                  <form key="signin" onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="ari-form ari-enter" noValidate>
+                    <FormField
+                      control={loginForm.control}
+                      name="username"
+                      render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <FormLabel className="ari-lb">Email / Username</FormLabel>
+                          <div className="ari-fl">
+                            <span className="ari-ic"><User /></span>
+                            <FormControl>
+                              <Input autoFocus autoComplete="username" placeholder="sys_admin_01 or admin@ariontra.com" {...field} />
+                            </FormControl>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={loginForm.control}
+                      name="password"
+                      render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <div className="ari-lbr">
+                            <FormLabel className="ari-lb">Password</FormLabel>
+                            <button
                               type="button"
-                              variant="outline"
-                              onClick={() => handlePasskeyLogin(loginForm.getValues("username"))}
-                              className="w-full h-12 rounded-lg flex items-center justify-center gap-2 border-slate-200 dark:border-slate-700 bg-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors"
+                              onClick={() => {
+                                setIsForgotPasswordOpen(true);
+                                setForgotPasswordStep("request");
+                                setForgotPasswordError(null);
+                                setForgotPasswordSuccess(null);
+                                const currentUsername = loginForm.getValues("username");
+                                if (currentUsername) setResetIdentifier(currentUsername);
+                              }}
+                              className="ari-link sm"
                             >
-                              <span className="material-symbols-outlined text-safety-blue text-[18px]">fingerprint</span>
-                              <span>Sign In with Passkey</span>
-                            </Button>
-                          )}
-                        </div>
+                              Forgot Password?
+                            </button>
+                          </div>
+                          <div className="ari-fl has-act">
+                            <span className="ari-ic"><Lock /></span>
+                            <FormControl>
+                              <Input type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="••••••••••••" {...field} />
+                            </FormControl>
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword((prev) => !prev)}
+                              className="ari-act"
+                              title={showPassword ? "Hide password" : "Show password"}
+                              aria-label={showPassword ? "Hide password" : "Show password"}
+                            >
+                              {showPassword ? <EyeOff /> : <Eye />}
+                            </button>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={loginForm.control}
+                      name="location"
+                      render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <FormLabel className="ari-lb">Location <span className="opt">(optional)</span></FormLabel>
+                          <div className="ari-fl has-act">
+                            <span className="ari-ic"><MapPin /></span>
+                            <FormControl>
+                              <Input inputMode="numeric" maxLength={6} placeholder="6-digit pincode" {...field} onChange={(e) => field.onChange(digitsOnly(e.target.value))} />
+                            </FormControl>
+                            <button
+                              type="button"
+                              onClick={() => fetchLocationAutomatically("login")}
+                              disabled={isFetchingLocation}
+                              title="Fetch Location Automatically"
+                              aria-label="Fetch Location Automatically"
+                              className="ari-act"
+                            >
+                              {isFetchingLocation ? <Loader2 className="ari-spin" /> : <LocateFixed />}
+                            </button>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )}
+                    />
 
+                    <button type="submit" className="ari-btn" style={{ marginTop: 6 }} disabled={loginMutation.isPending}>
+                      {loginMutation.isPending ? <Loader2 className="ari-spin" /> : (<><span>Sign In</span><ArrowRight className="arr" /></>)}
+                    </button>
+                    {!hideDevOptions && (
+                      <button
+                        type="button"
+                        onClick={() => handlePasskeyLogin(loginForm.getValues("username"))}
+                        className="ari-btn-o"
+                      >
+                        <Fingerprint />
+                        <span>Sign In with Passkey</span>
+                      </button>
+                    )}
+                    <div className="ari-alt">
+                      Need access?{" "}
+                      <button type="button" onClick={() => setAuthMode("signup")} className="ari-link">Create account</button>
+                    </div>
+                  </form>
+                </Form>
+              ) : (
+                <Form {...signUpForm}>
+                  <form key="signup" onSubmit={signUpForm.handleSubmit(onSignUpSubmit)} className="ari-form ari-enter" noValidate>
+                    <div className="ari-sec"><span className="ari-stp">1</span>User Details</div>
+                    <div className="ari-g2">
+                      <FormField control={signUpForm.control} name="fullName" render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <FormLabel className="ari-lb">User Full Name</FormLabel>
+                          <div className="ari-fl"><span className="ari-ic"><User /></span>
+                            <FormControl><Input autoFocus autoComplete="name" placeholder="Enter full name" {...field} /></FormControl>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )} />
+                      <FormField control={signUpForm.control} name="email" render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <FormLabel className="ari-lb">User Email Address</FormLabel>
+                          <div className="ari-fl"><span className="ari-ic"><Mail /></span>
+                            <FormControl><Input type="email" autoComplete="email" placeholder="user@corp.com" {...field} /></FormControl>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )} />
+                      <FormField control={signUpForm.control} name="username" render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <FormLabel className="ari-lb">Username</FormLabel>
+                          <div className="ari-fl"><span className="ari-ic"><User /></span>
+                            <FormControl><Input autoComplete="username" placeholder="Choose a unique username" {...field} /></FormControl>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )} />
+                      <FormField control={signUpForm.control} name="password" render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <FormLabel className="ari-lb">Password</FormLabel>
+                          <div className="ari-fl has-act"><span className="ari-ic"><Lock /></span>
+                            <FormControl><Input type={showSignUpPassword ? "text" : "password"} autoComplete="new-password" placeholder="Minimum 6 characters" {...field} /></FormControl>
+                            <button
+                              type="button"
+                              onClick={() => setShowSignUpPassword((prev) => !prev)}
+                              className="ari-act"
+                              title={showSignUpPassword ? "Hide password" : "Show password"}
+                              aria-label={showSignUpPassword ? "Hide password" : "Show password"}
+                            >
+                              {showSignUpPassword ? <EyeOff /> : <Eye />}
+                            </button>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )} />
+                    </div>
 
+                    <div className="ari-sec"><span className="ari-stp">2</span>Company Details</div>
+                    <div className="ari-g2">
+                      <FormField control={signUpForm.control} name="companyName" render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <FormLabel className="ari-lb">Company Full Name</FormLabel>
+                          <div className="ari-fl"><span className="ari-ic"><Building2 /></span>
+                            <FormControl><Input autoComplete="organization" placeholder="Acme Corporation Pvt. Ltd." {...field} /></FormControl>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )} />
+                      <FormField control={signUpForm.control} name="gstNumber" render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <FormLabel className="ari-lb">GST Number</FormLabel>
+                          <div className="ari-fl"><span className="ari-ic"><FileText /></span>
+                            <FormControl><Input className="ari-num" maxLength={15} placeholder="22AAAAA0000A1Z5" {...field} onChange={(e) => field.onChange(e.target.value.toUpperCase().replace(/\s/g, ""))} /></FormControl>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )} />
+                      <FormField control={signUpForm.control} name="companyEmail" render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <FormLabel className="ari-lb">Company Email Address</FormLabel>
+                          <div className="ari-fl"><span className="ari-ic"><Mail /></span>
+                            <FormControl><Input type="email" placeholder="info@corp.com" {...field} /></FormControl>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )} />
+                      <FormField control={signUpForm.control} name="phone" render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <FormLabel className="ari-lb">Contact Person Mobile Number</FormLabel>
+                          <div className="ari-fl pre"><span className="ari-px">+91</span>
+                            <FormControl><Input type="tel" inputMode="numeric" maxLength={10} className="ari-num" autoComplete="tel-national" placeholder="98765 43210" {...field} onChange={(e) => field.onChange(digitsOnly(e.target.value))} /></FormControl>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )} />
+                      <FormField control={signUpForm.control} name="companyAddress" render={({ field, fieldState }) => (
+                        <FormItem className={`${fieldCls(fieldState)} full`}>
+                          <FormLabel className="ari-lb">Company Address</FormLabel>
+                          <div className="ari-fl ta"><span className="ari-ic"><House /></span>
+                            <FormControl><textarea rows={2} autoComplete="street-address" placeholder="Building, street, area, city, state" {...field} /></FormControl>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )} />
+                      <FormField control={signUpForm.control} name="location" render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <FormLabel className="ari-lb">Location</FormLabel>
+                          <div className="ari-fl has-act"><span className="ari-ic"><MapPin /></span>
+                            <FormControl><Input inputMode="numeric" maxLength={6} autoComplete="postal-code" placeholder="6-digit pincode" {...field} onChange={(e) => field.onChange(digitsOnly(e.target.value))} /></FormControl>
+                            <button
+                              type="button"
+                              onClick={() => fetchLocationAutomatically("signUp")}
+                              disabled={isFetchingLocation}
+                              title="Fetch Location Automatically"
+                              aria-label="Fetch Location Automatically"
+                              className="ari-act"
+                            >
+                              {isFetchingLocation ? <Loader2 className="ari-spin" /> : <LocateFixed />}
+                            </button>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )} />
+                      <FormField control={signUpForm.control} name="companyWebsiteUrl" render={({ field, fieldState }) => (
+                        <FormItem className={fieldCls(fieldState)}>
+                          <FormLabel className="ari-lb">Website URL</FormLabel>
+                          <div className="ari-fl"><span className="ari-ic"><Globe /></span>
+                            <FormControl><Input type="url" autoComplete="url" placeholder="https://www.company.com" {...field} /></FormControl>
+                          </div>
+                          <FormMessage className="ari-err" />
+                        </FormItem>
+                      )} />
+                    </div>
 
-                        <div className="flex justify-center pt-2">
-                          <button
-                            type="button"
-                            onClick={() => setAuthMode("signup")}
-                            className="font-body-sm text-xs text-slate-500 dark:text-slate-400 hover:text-midnight-navy dark:hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
-                          >
-                            Need access? <span className="text-safety-blue font-bold">Create account</span>
-                          </button>
-                        </div>
-                      </form>
-                    </Form>
-                  ) : (
-                    <Form {...signUpForm}>
-                      <form onSubmit={signUpForm.handleSubmit(onSignUpSubmit)} className="space-y-4">
-                        <div className="max-h-[300px] overflow-y-auto pr-1 space-y-4 scrollbar-thin">
-                          <div className="text-[10px] font-bold uppercase tracking-widest text-safety-blue border-b border-slate-100 dark:border-slate-800 pb-1 mb-2">User Credentials</div>
-                          
-                          <FormField
-                            control={signUpForm.control}
-                            name="username"
-                            render={({ field }) => (
-                              <FormItem className="space-y-2">
-                                <FormLabel className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1 uppercase">
-                                  <span className="material-symbols-outlined text-[14px]">account_circle</span>
-                                  Username
-                                </FormLabel>
-                                <div className="flex items-center w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 h-12 rounded-lg overflow-hidden pl-4 pr-2 gap-3 focus-within:border-safety-blue focus-within:ring-1 focus-within:ring-safety-blue/20 transition-all">
-                                  <FormControl>
-                                    <Input 
-                                      placeholder="Choose username" 
-                                      className="bg-transparent border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm font-mono tracking-wide w-full h-full p-0 text-midnight-navy dark:text-white placeholder-slate-400" 
-                                      {...field} 
-                                    />
-                                  </FormControl>
-                                </div>
-                                <FormMessage className="ml-1 text-[10px]" />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            control={signUpForm.control}
-                            name="email"
-                            render={({ field }) => (
-                              <FormItem className="space-y-2">
-                                <FormLabel className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1 uppercase">
-                                  <span className="material-symbols-outlined text-[14px]">mail</span>
-                                  Email
-                                </FormLabel>
-                                <div className="flex items-center w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 h-12 rounded-lg overflow-hidden pl-4 pr-2 gap-3 focus-within:border-safety-blue focus-within:ring-1 focus-within:ring-safety-blue/20 transition-all">
-                                  <FormControl>
-                                    <Input 
-                                      type="email" 
-                                      placeholder="user@corp.com" 
-                                      className="bg-transparent border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm font-mono tracking-wide w-full h-full p-0 text-midnight-navy dark:text-white placeholder-slate-400" 
-                                      {...field} 
-                                    />
-                                  </FormControl>
-                                </div>
-                                <FormMessage className="ml-1 text-[10px]" />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            control={signUpForm.control}
-                            name="password"
-                            render={({ field }) => (
-                              <FormItem className="space-y-2">
-                                <FormLabel className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1 uppercase">
-                                  <span className="material-symbols-outlined text-[14px]">lock</span>
-                                  Password
-                                </FormLabel>
-                                <div className="relative flex items-center w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 h-12 rounded-lg overflow-hidden pl-4 pr-3 gap-2 focus-within:border-safety-blue focus-within:ring-1 focus-within:ring-safety-blue/20 transition-all">
-                                  <FormControl>
-                                    <Input 
-                                      type={showSignUpPassword ? "text" : "password"} 
-                                      placeholder="Minimum 6 characters" 
-                                      className="bg-transparent border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm font-mono tracking-wide flex-1 h-full p-0 text-midnight-navy dark:text-white placeholder-slate-400" 
-                                      {...field} 
-                                    />
-                                  </FormControl>
-                                  <button
-                                    type="button"
-                                    onClick={() => setShowSignUpPassword((prev) => !prev)}
-                                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-md transition-colors cursor-pointer shrink-0 focus:outline-none flex items-center justify-center"
-                                    title={showSignUpPassword ? "Hide password" : "Show password"}
-                                  >
-                                    {showSignUpPassword ? (
-                                      <EyeOff className="h-4 w-4" />
-                                    ) : (
-                                      <Eye className="h-4 w-4" />
-                                    )}
-                                  </button>
-                                </div>
-                                <FormMessage className="ml-1 text-[10px]" />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            control={signUpForm.control}
-                            name="phone"
-                            render={({ field }) => (
-                              <FormItem className="space-y-2">
-                                <FormLabel className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1 uppercase">
-                                  <span className="material-symbols-outlined text-[14px]">phone</span>
-                                  Phone
-                                </FormLabel>
-                                <div className="flex items-center w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 h-12 rounded-lg overflow-hidden pl-4 pr-2 gap-3 focus-within:border-safety-blue focus-within:ring-1 focus-within:ring-safety-blue/20 transition-all">
-                                  <FormControl>
-                                    <Input 
-                                      placeholder="Enter phone number" 
-                                      className="bg-transparent border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm font-mono tracking-wide w-full h-full p-0 text-midnight-navy dark:text-white placeholder-slate-400" 
-                                      {...field} 
-                                    />
-                                  </FormControl>
-                                </div>
-                                <FormMessage className="ml-1 text-[10px]" />
-                              </FormItem>
-                            )}
-                          />
+                    <div className="ari-row2">
+                      <button type="submit" className="ari-btn" disabled={registerMutation.isPending}>
+                        {registerMutation.isPending ? <Loader2 className="ari-spin" /> : (<><span>Register Company</span><ArrowRight className="arr" /></>)}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const values = signUpForm.getValues();
+                          if (!values.username || !values.email || !values.companyName) {
+                            toast.error("Please fill in Username, Email, and Company Name to register with a Passkey.");
+                            return;
+                          }
+                          handlePasskeyRegister(values);
+                        }}
+                        className="ari-btn-o"
+                      >
+                        <Fingerprint />
+                        <span>Use Passkey</span>
+                      </button>
+                    </div>
+                    <div className="ari-alt">
+                      Already registered?{" "}
+                      <button type="button" onClick={() => setAuthMode("login")} className="ari-link">Sign In</button>
+                    </div>
+                  </form>
+                </Form>
+              )}
 
-                          <div className="text-[10px] font-bold uppercase tracking-widest text-safety-blue border-b border-slate-100 dark:border-slate-800 pb-1 mb-2 mt-4">Company Details</div>
-
-                          <FormField
-                            control={signUpForm.control}
-                            name="companyName"
-                            render={({ field }) => (
-                              <FormItem className="space-y-2">
-                                <FormLabel className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1 uppercase">
-                                  <span className="material-symbols-outlined text-[14px]">business</span>
-                                  Company Name
-                                </FormLabel>
-                                <div className="flex items-center w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 h-12 rounded-lg overflow-hidden pl-4 pr-2 gap-3 focus-within:border-safety-blue focus-within:ring-1 focus-within:ring-safety-blue/20 transition-all">
-                                  <FormControl>
-                                    <Input 
-                                      placeholder="Acme Corporation" 
-                                      className="bg-transparent border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm font-mono tracking-wide w-full h-full p-0 text-midnight-navy dark:text-white placeholder-slate-400" 
-                                      {...field} 
-                                    />
-                                  </FormControl>
-                                </div>
-                                <FormMessage className="ml-1 text-[10px]" />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            control={signUpForm.control}
-                            name="companyEmail"
-                            render={({ field }) => (
-                              <FormItem className="space-y-2">
-                                <FormLabel className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1 uppercase">
-                                  <span className="material-symbols-outlined text-[14px]">mail</span>
-                                  Company Email
-                                </FormLabel>
-                                <div className="flex items-center w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 h-12 rounded-lg overflow-hidden pl-4 pr-2 gap-3 focus-within:border-safety-blue focus-within:ring-1 focus-within:ring-safety-blue/20 transition-all">
-                                  <FormControl>
-                                    <Input 
-                                      type="email" 
-                                      placeholder="info@corp.com" 
-                                      className="bg-transparent border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm font-mono tracking-wide w-full h-full p-0 text-midnight-navy dark:text-white placeholder-slate-400" 
-                                      {...field} 
-                                    />
-                                  </FormControl>
-                                </div>
-                                <FormMessage className="ml-1 text-[10px]" />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            control={signUpForm.control}
-                            name="companyWebsiteUrl"
-                            render={({ field }) => (
-                              <FormItem className="space-y-2">
-                                <FormLabel className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1 uppercase">
-                                  <span className="material-symbols-outlined text-[14px]">language</span>
-                                  Website URL
-                                </FormLabel>
-                                <div className="flex items-center w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 h-12 rounded-lg overflow-hidden pl-4 pr-2 gap-3 focus-within:border-safety-blue focus-within:ring-1 focus-within:ring-safety-blue/20 transition-all">
-                                  <FormControl>
-                                    <Input 
-                                      placeholder="https://www.company.com" 
-                                      className="bg-transparent border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm font-mono tracking-wide w-full h-full p-0 text-midnight-navy dark:text-white placeholder-slate-400" 
-                                      {...field} 
-                                    />
-                                  </FormControl>
-                                </div>
-                                <FormMessage className="ml-1 text-[10px]" />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            control={signUpForm.control}
-                            name="location"
-                            render={({ field }) => (
-                              <FormItem className="space-y-2">
-                                <FormLabel className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1 uppercase">
-                                  <span className="material-symbols-outlined text-[14px]">location_on</span>
-                                  Session Location
-                                </FormLabel>
-                                <div className="flex items-center w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 h-12 rounded-lg overflow-hidden pl-4 pr-1 gap-3 focus-within:border-safety-blue focus-within:ring-1 focus-within:ring-safety-blue/20 transition-all">
-                                  <FormControl>
-                                    <Input 
-                                      placeholder="Enter session location" 
-                                      className="bg-transparent border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm tracking-wide w-full h-full p-0 text-midnight-navy dark:text-white placeholder-slate-400" 
-                                      {...field} 
-                                    />
-                                  </FormControl>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => fetchLocationAutomatically("signUp")}
-                                    disabled={isFetchingLocation}
-                                    title="Fetch Location Automatically"
-                                    className="shrink-0 h-8 w-8 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
-                                  >
-                                    {isFetchingLocation ? (
-                                      <Loader2 className="h-4 w-4 animate-spin text-safety-blue" />
-                                    ) : (
-                                      <span className="material-symbols-outlined text-[16px] text-slate-500 dark:text-slate-400">my_location</span>
-                                    )}
-                                  </Button>
-                                </div>
-                                <FormMessage className="ml-1 text-[10px]" />
-                              </FormItem>
-                            )}
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3 mt-3">
-                          <Button 
-                            type="submit" 
-                            className="w-full h-12 rounded-lg text-white bg-safety-blue hover:bg-primary transition-all shadow-sm text-xs font-semibold cursor-pointer active:scale-[0.98]"
-                            disabled={registerMutation.isPending}
-                          >
-                            {registerMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Register Company
-                          </Button>
-                          <Button 
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                              const values = signUpForm.getValues();
-                              if (!values.username || !values.email || !values.companyName) {
-                                toast.error("Please fill in Username, Email, and Company Name to register with a Passkey.");
-                                return;
-                              }
-                              handlePasskeyRegister(values);
-                            }}
-                            className="w-full h-12 rounded-lg flex items-center justify-center gap-1.5 border-slate-200 dark:border-slate-700 bg-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors"
-                          >
-                            <span className="material-symbols-outlined text-safety-blue text-[18px]">fingerprint</span>
-                            <span>Use Passkey</span>
-                          </Button>
-                        </div>
-
-
-
-                        <div className="flex justify-center pt-2">
-                          <button
-                            type="button"
-                            onClick={() => setAuthMode("login")}
-                            className="font-body-sm text-xs text-slate-500 dark:text-slate-400 hover:text-midnight-navy dark:hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
-                          >
-                            Already registered? <span className="text-safety-blue font-bold">Sign In</span>
-                          </button>
-                        </div>
-                      </form>
-                    </Form>
-                  )}
-                </motion.div>
-
-                {!hideDevOptions && (
-                  <>
+              {!hideDevOptions && (
+                <div className="ari-dev">
                     {/* Demo Credentials Footer */}
                     <motion.div 
                       variants={itemVariants}
@@ -1444,53 +1298,44 @@ export default function Login() {
                         </motion.form>
                       )}
                     </AnimatePresence>
-                  </>
-                )}
-
-                {/* Security Validation Pills */}
-                {!hideDevOptions && (
-                  <div className="mt-3 pt-4 border-t border-slate-100 dark:border-slate-850 flex justify-center gap-4">
-                    <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 dark:bg-slate-850 rounded-full border border-slate-200 dark:border-slate-800">
-                      <span className="material-symbols-outlined text-success-emerald text-[14px]" style={{ fontVariationSettings: "'FILL' 1" }}>verified_user</span>
-                      <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">AES-256 ENCRYPTED</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 dark:bg-slate-850 rounded-full border border-slate-200 dark:border-slate-800">
-                      <span className="material-symbols-outlined text-warning-amber text-[14px]" style={{ fontVariationSettings: "'FILL' 1" }}>security</span>
-                      <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">GS1 COMPLIANT</span>
-                    </div>
-                  </div>
-                )}
-
-              </motion.div>
+                </div>
+              )}
             </div>
-          </div>
+          </section>
 
-          {/* Global Status Indicator */}
-          <div className="mt-4 flex justify-between items-center px-4 w-full max-w-[440px] text-white/50 text-[10px] font-bold uppercase tracking-wider">
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success-emerald opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-success-emerald"></span>
-              </span>
-              <span>GLOBAL SYSTEM STATUS: NOMINAL</span>
+          {/* ---------- Illustration panel (decorative) ---------- */}
+          <aside className="ari-art" aria-hidden="true">
+            <span className="ari-glow a" /><span className="ari-glow b" /><span className="ari-glow c" />
+            <div className="ari-chips">
+              {!hideDevOptions && (
+                <>
+                  <span className="ari-chip"><ShieldCheck />AES-256 ENCRYPTED</span>
+                  <span className="ari-chip"><QrCode />GS1 COMPLIANT</span>
+                </>
+              )}
             </div>
-            <div>TZ: UTC+00:00</div>
-          </div>
+            <div className="ari-scene">
+              <svg className="scene1" viewBox="30 24 546 372" dangerouslySetInnerHTML={{ __html: SIGNIN_SCENE_SVG }} />
+              <svg className="scene2" viewBox="0 -64 600 548" dangerouslySetInnerHTML={{ __html: SIGNUP_SCENE_SVG }} />
+              <svg ref={otpSceneRef} className="scene3" viewBox="30 24 546 372" dangerouslySetInnerHTML={{ __html: OTP_SCENE_SVG }} />
+            </div>
+            <div className="ari-status">
+              <span><i className="ari-dot" />GLOBAL SYSTEM STATUS: NOMINAL</span>
+              <span>TZ: UTC+00:00</span>
+            </div>
+          </aside>
         </div>
-      </main>
 
-      {/* Footer */}
-      <footer className="w-full mt-auto py-4 px-8 bg-slate-50 dark:bg-midnight-navy border-t border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] flex flex-col md:flex-row justify-between items-center gap-4 relative z-10">
-        <div className="flex flex-col md:flex-row items-center gap-4 mb-4 md:mb-0">
-          <span className="font-bold text-midnight-navy dark:text-white">TracelyTag</span>
-          <span>© 2026 TracelyTag Industrial Intelligence. Secured by AES-255.</span>
-        </div>
-        <div className="flex gap-6 text-[10px] font-bold uppercase tracking-wider">
-          <a href="#" className="hover:text-midnight-navy dark:hover:text-white transition-colors underline decoration-transparent hover:decoration-current">Security Protocol</a>
-          <a href="#" className="hover:text-midnight-navy dark:hover:text-white transition-colors underline decoration-transparent hover:decoration-current">Privacy Policy</a>
-          <a href="#" className="hover:text-midnight-navy dark:hover:text-white transition-colors underline decoration-transparent hover:decoration-current">System Status</a>
-        </div>
-      </footer>
+        <footer className="ari-foot">
+          <span><b>ARIONTRA</b> · © 2026 ARIONTRA Industrial Intelligence. Secured by AES-256.</span>
+          <nav>
+            <a href="#">Security Protocol</a>
+            <a href="#">Privacy Policy</a>
+            <a href="#">System Status</a>
+          </nav>
+        </footer>
+      </div>
+
 
 
 
@@ -1725,195 +1570,193 @@ export default function Login() {
       {/* Forgot / Reset Password Modal */}
       <AnimatePresence>
         {isForgotPasswordOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="ari-ovl">
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              initial={{ opacity: 0, scale: 0.97, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl text-white relative"
+              exit={{ opacity: 0, scale: 0.97, y: 10 }}
+              transition={{ duration: 0.2 }}
+              className="ari-dlg"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="ari-fp-title"
             >
-              <div className="h-1 bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-500" />
-              
-              <div className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
-                      <KeyRound className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-bold text-white">Password Recovery</h3>
-                      <p className="text-[11px] text-slate-400">TracelyTag Security Protocol</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsForgotPasswordOpen(false)}
-                    className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
+              <div className="ari-dh">
+                <span className="ari-kt"><KeyRound /></span>
+                <div>
+                  <h3 id="ari-fp-title">Password Recovery</h3>
+                  <p>TracelyTag Security Protocol</p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setIsForgotPasswordOpen(false)}
+                  className="ari-x"
+                  aria-label="Close"
+                >
+                  <X />
+                </button>
+              </div>
+              <div className="ari-prog2" aria-hidden="true">
+                <i className="on" /><i className={forgotPasswordStep === "verify" ? "on" : ""} />
+              </div>
 
-                {forgotPasswordError && (
-                  <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2">
-                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
-                    <span className="leading-relaxed">{forgotPasswordError}</span>
-                  </div>
-                )}
+              {forgotPasswordError && (
+                <div className="ari-alert bad" role="alert">
+                  <span className="ari-ai">!</span>
+                  <span>{forgotPasswordError}</span>
+                </div>
+              )}
 
-                {forgotPasswordStep === "request" ? (
-                  <form onSubmit={handleRequestPasswordReset} className="space-y-4">
-                    <p className="text-xs text-slate-300 leading-relaxed">
-                      Enter the username or email address associated with your account. We will send you recovery instructions and a secure authorization code.
-                    </p>
+              {forgotPasswordStep === "request" ? (
+                <form onSubmit={handleRequestPasswordReset} className="ari-dform">
+                  <p className="ari-dtext">
+                    Enter the username or email address associated with your account. We will send you recovery instructions and a secure authorization code.
+                  </p>
 
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                        Email or Username
-                      </label>
-                      <Input
+                  <div className="ari-f">
+                    <label className="ari-lb" htmlFor="ari-fp-id">Email or Username</label>
+                    <div className="ari-fl">
+                      <span className="ari-ic"><User /></span>
+                      <input
+                        id="ari-fp-id"
                         type="text"
                         placeholder="e.g. supermaster or admin@company.com"
                         value={resetIdentifier}
                         onChange={(e) => setResetIdentifier(e.target.value)}
-                        className="bg-slate-950 border-slate-800 text-white placeholder-slate-500 font-mono text-sm h-11 rounded-xl focus:border-blue-500"
+                        autoComplete="username"
                         required
                         autoFocus
                       />
                     </div>
+                  </div>
 
-                    <div className="pt-2 flex gap-3">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => setIsForgotPasswordOpen(false)}
-                        className="flex-1 text-slate-400 hover:text-white border border-slate-800 rounded-xl h-11 text-xs"
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="submit"
-                        disabled={isSendingReset}
-                        className="flex-1 bg-blue-600 hover:bg-blue-500 text-white rounded-xl h-11 text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20"
-                      >
-                        {isSendingReset ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            Dispatching...
-                          </>
-                        ) : (
-                          <>
-                            <Mail className="w-4 h-4" />
-                            Send Instructions
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                  </form>
-                ) : (
-                  <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
-                    <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-start gap-2.5 text-xs text-emerald-300">
-                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
-                      <div>
-                        Reset instructions sent{resetMaskedEmail ? ` to ${resetMaskedEmail}` : ""}. 
-                        You can reset directly below using your 6-digit code or click the email link.
-                      </div>
-                    </div>
+                  <div className="ari-dbtns">
+                    <button type="button" onClick={() => setIsForgotPasswordOpen(false)} className="ari-btn-o">
+                      Cancel
+                    </button>
+                    <button type="submit" disabled={isSendingReset} className="ari-btn">
+                      {isSendingReset ? (
+                        <>
+                          <Loader2 className="ari-spin" />
+                          Dispatching...
+                        </>
+                      ) : (
+                        <>
+                          <Mail className="lead" />
+                          <span>Send Instructions</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <form onSubmit={handleResetPasswordSubmit} className="ari-dform">
+                  <div className="ari-alert ok">
+                    <span className="ari-ai"><Check /></span>
+                    <span>
+                      Reset instructions sent{resetMaskedEmail ? ` to ${resetMaskedEmail}` : ""}.
+                      {" "}You can reset directly below using your 6-digit code or click the email link.
+                    </span>
+                  </div>
 
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                        6-Digit Confirmation Code
-                      </label>
-                      <Input
+                  <div className="ari-f">
+                    <label className="ari-lb" htmlFor="ari-fp-code">6-Digit Confirmation Code</label>
+                    <div className="ari-fl">
+                      <input
+                        id="ari-fp-code"
                         type="text"
+                        className="ari-code"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
                         placeholder="e.g. 583921"
                         value={resetOtpCode}
                         onChange={(e) => setResetOtpCode(e.target.value)}
-                        className="bg-slate-950 border-slate-800 text-white placeholder-slate-500 font-mono text-center tracking-widest text-lg h-11 rounded-xl focus:border-blue-500"
                         required
                         maxLength={6}
                       />
                     </div>
+                  </div>
 
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                        New Password
-                      </label>
-                      <div className="relative flex items-center bg-slate-950 border border-slate-800 rounded-xl overflow-hidden focus-within:border-blue-500">
-                        <Input
-                          type={showResetNewPassword ? "text" : "password"}
-                          placeholder="••••••••••••"
-                          value={resetNewPassword}
-                          onChange={(e) => setResetNewPassword(e.target.value)}
-                          className="bg-transparent border-0 text-white font-mono text-sm h-11 flex-1 px-3.5"
-                          required
-                          minLength={6}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowResetNewPassword(!showResetNewPassword)}
-                          className="text-slate-400 hover:text-slate-200 p-2.5 transition-colors focus:outline-none"
-                        >
-                          {showResetNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                      </div>
+                  <div className="ari-f">
+                    <label className="ari-lb" htmlFor="ari-fp-new">New Password</label>
+                    <div className="ari-fl has-act">
+                      <span className="ari-ic"><Lock /></span>
+                      <input
+                        id="ari-fp-new"
+                        type={showResetNewPassword ? "text" : "password"}
+                        placeholder="••••••••••••"
+                        value={resetNewPassword}
+                        onChange={(e) => setResetNewPassword(e.target.value)}
+                        autoComplete="new-password"
+                        required
+                        minLength={6}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowResetNewPassword(!showResetNewPassword)}
+                        className="ari-act"
+                        title={showResetNewPassword ? "Hide password" : "Show password"}
+                        aria-label={showResetNewPassword ? "Hide password" : "Show password"}
+                      >
+                        {showResetNewPassword ? <EyeOff /> : <Eye />}
+                      </button>
                     </div>
+                  </div>
 
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                        Confirm New Password
-                      </label>
-                      <Input
+                  <div className="ari-f">
+                    <label className="ari-lb" htmlFor="ari-fp-confirm">Confirm New Password</label>
+                    <div className="ari-fl">
+                      <span className="ari-ic"><ShieldCheck /></span>
+                      <input
+                        id="ari-fp-confirm"
                         type={showResetNewPassword ? "text" : "password"}
                         placeholder="••••••••••••"
                         value={resetConfirmPassword}
                         onChange={(e) => setResetConfirmPassword(e.target.value)}
-                        className="bg-slate-950 border-slate-800 text-white font-mono text-sm h-11 rounded-xl focus:border-blue-500"
+                        autoComplete="new-password"
                         required
                         minLength={6}
                       />
                     </div>
+                  </div>
 
-                    <div className="pt-2 flex flex-col gap-2">
-                      <Button
-                        type="submit"
-                        disabled={isSubmittingReset || resetNewPassword.length < 6 || resetNewPassword !== resetConfirmPassword}
-                        className="w-full bg-blue-600 hover:bg-blue-500 text-white rounded-xl h-11 text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 disabled:opacity-50"
-                      >
-                        {isSubmittingReset ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            Updating Password...
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles className="w-4 h-4" />
-                            Update Password & Sign In
-                          </>
-                        )}
-                      </Button>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingReset || resetNewPassword.length < 6 || resetNewPassword !== resetConfirmPassword}
+                    className="ari-btn"
+                  >
+                    {isSubmittingReset ? (
+                      <>
+                        <Loader2 className="ari-spin" />
+                        Updating Password...
+                      </>
+                    ) : (
+                      <>
+                        <span>Update Password &amp; Sign In</span>
+                        <ArrowRight className="arr" />
+                      </>
+                    )}
+                  </button>
 
-                      <div className="flex justify-between items-center text-[11px] pt-1 text-slate-400">
-                        <button
-                          type="button"
-                          onClick={() => setForgotPasswordStep("request")}
-                          className="hover:text-white underline cursor-pointer"
-                        >
-                          Didn't get code? Resend
-                        </button>
-                        <a
-                          href={`/reset-password${resetOtpCode ? `?code=${encodeURIComponent(resetOtpCode)}` : ""}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-blue-400 hover:text-blue-300 flex items-center gap-1 hover:underline"
-                        >
-                          Open Reset Page <ExternalLink className="w-3 h-3" />
-                        </a>
-                      </div>
-                    </div>
-                  </form>
-                )}
-              </div>
+                  <div className="ari-dfoot">
+                    <button
+                      type="button"
+                      onClick={() => setForgotPasswordStep("request")}
+                      className="ari-link mu"
+                    >
+                      Didn't get code? Resend
+                    </button>
+                    <a
+                      href={`/reset-password${resetOtpCode ? `?code=${encodeURIComponent(resetOtpCode)}` : ""}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ari-link sm ari-ext"
+                    >
+                      Open Reset Page <ExternalLink />
+                    </a>
+                  </div>
+                </form>
+              )}
             </motion.div>
           </div>
         )}

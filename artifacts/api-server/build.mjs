@@ -126,12 +126,9 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     `,
   };
 
-  // 1. Build local server (dist/index.mjs) and seed tool (dist/seed.mjs)
+  // 1. Build local server (dist/index.mjs)
   await esbuild({
-    entryPoints: {
-      index: path.resolve(artifactDir, "src/index.ts"),
-      seed: path.resolve(artifactDir, "src/seed.ts"),
-    },
+    entryPoints: [path.resolve(artifactDir, "src/index.ts")],
     platform: "node",
     bundle: true,
     format: "esm",

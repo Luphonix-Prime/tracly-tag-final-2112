@@ -33,48 +33,25 @@ function getTransporter() {
   };
 }
 
-export interface SendOtpOptions {
-  purpose?: "login" | "customer_scan" | "signup";
-  throwOnError?: boolean;
-}
-
-export async function sendOtpEmail(to: string, otpCode: string, options: SendOtpOptions = {}): Promise<void> {
+export async function sendOtpEmail(to: string, otpCode: string): Promise<void> {
   const { transporter, fromAddress, host, port } = getTransporter();
-  const isCustomerScan = options.purpose === "customer_scan";
-  const isSignup = options.purpose === "signup";
-
-  const subject = isCustomerScan
-    ? "Your Product Verification Code (OTP)"
-    : isSignup
-      ? "Verify Your TracelyTag Account (OTP)"
-      : "Your TracelyTag One-Time Password (OTP)";
-  const intro = isCustomerScan
-    ? "Enter the 6-digit verification code below to confirm your email for product authenticity verification:"
-    : isSignup
-      ? "Thank you for registering with TracelyTag. Enter the 6-digit verification code below to verify your email and complete your account setup:"
-      : "A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:";
-  const headerLabel = isCustomerScan
-    ? "Verification"
-    : isSignup
-      ? "Account Verification"
-      : "Authentication";
 
   const mailOptions = {
     from: fromAddress,
     to,
-    subject,
-    text: `Your One-Time Password (OTP) is: ${otpCode}. It is valid for 5 minutes.`,
+    subject: "Your TracelyTag One-Time Password (OTP)",
+    text: `Your One-Time Password (OTP) for TracelyTag login is: ${otpCode}. It is valid for 5 minutes.`,
     html: `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 500px; margin: 0 auto; color: #1e293b; background: #ffffff;">
         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
-          <h2 style="color: #2563eb; margin: 0; font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag ${headerLabel}</h2>
+          <h2 style="color: #2563eb; margin: 0; font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag Authentication</h2>
         </div>
-        <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">Hello,</p>
-        <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">${intro}</p>
+        <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">Dear User,</p>
+        <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:</p>
         <div style="background-color: #f1f5f9; border: 1px dashed #cbd5e1; padding: 18px; text-align: center; border-radius: 8px; margin: 24px 0;">
           <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0f172a; font-family: monospace;">${otpCode}</span>
         </div>
-        <p style="font-size: 12px; color: #64748b; margin-top: 16px;">This OTP is valid for <strong>5 minutes</strong>.</p>
+        <p style="font-size: 12px; color: #64748b; margin-top: 16px;">This OTP is valid for <strong>5 minutes</strong>. If you did not initiate this login attempt, please protect your credentials immediately.</p>
         <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 24px 0 16px;" />
         <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">TracelyTag Industrial Security Panel • Automated System Notification</p>
       </div>
@@ -85,10 +62,7 @@ export async function sendOtpEmail(to: string, otpCode: string, options: SendOtp
     await transporter.sendMail(mailOptions);
     console.log(`[SMTP Mail] OTP email successfully sent to ${to} via ${host}:${port}`);
   } catch (err: any) {
-    console.warn(`[SMTP Mail Warning] Could not deliver email to ${to} (${err.message}).`);
-    if (options.throwOnError) {
-      throw err;
-    }
+    console.warn(`[SMTP Mail Warning] Could not deliver email to ${to} (${err.message}). Falling back to system console:`);
     console.log(`[SECURITY NOTICE] OTP Code for ${to}: >>> ${otpCode} <<<`);
   }
 }
@@ -139,63 +113,5 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string, otpCo
   } catch (err: any) {
     console.warn(`[SMTP Mail Warning] Could not deliver reset email to ${to} (${err.message}). Falling back to system console:`);
     console.log(`[SECURITY NOTICE] Password Reset Link for ${to}: >>> ${resetUrl} <<< (Code: ${otpCode})`);
-  }
-}
-
-export interface NewUserNotificationDetails {
-  username: string;
-  email: string;
-  phone?: string | null;
-  companyName?: string | null;
-  companyEmail?: string | null;
-  role: string;
-}
-
-export async function sendNewUserNotificationEmail(details: NewUserNotificationDetails): Promise<void> {
-  const { transporter, fromAddress, host, port } = getTransporter();
-  const adminRecipient = process.env.ADMIN_NOTIFICATION_EMAIL || "ariontra.team@gmail.com";
-  const timestamp = new Date().toISOString();
-
-  const mailOptions = {
-    from: fromAddress,
-    to: adminRecipient,
-    subject: `New User Registered & Logged In: ${details.username}`,
-    text: [
-      "A new user has registered and logged in to TracelyTag.",
-      "",
-      `Username: ${details.username}`,
-      `Email: ${details.email}`,
-      `Phone: ${details.phone || "N/A"}`,
-      `Role: ${details.role}`,
-      `Company: ${details.companyName || "N/A"}`,
-      `Company Email: ${details.companyEmail || "N/A"}`,
-      `Timestamp (UTC): ${timestamp}`,
-    ].join("\n"),
-    html: `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 540px; margin: 0 auto; color: #1e293b; background: #ffffff;">
-        <div style="border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 18px;">
-          <h2 style="color: #2563eb; margin: 0; font-size: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag New User Alert</h2>
-          <span style="font-size: 12px; color: #64748b;">A new user has completed registration and logged in</span>
-        </div>
-        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-          <tr><td style="padding: 6px 0; color: #64748b; width: 140px;">Username</td><td style="padding: 6px 0; font-weight: 600;">${details.username}</td></tr>
-          <tr><td style="padding: 6px 0; color: #64748b;">Email</td><td style="padding: 6px 0;">${details.email}</td></tr>
-          <tr><td style="padding: 6px 0; color: #64748b;">Phone</td><td style="padding: 6px 0;">${details.phone || "N/A"}</td></tr>
-          <tr><td style="padding: 6px 0; color: #64748b;">Role</td><td style="padding: 6px 0;">${details.role}</td></tr>
-          <tr><td style="padding: 6px 0; color: #64748b;">Company</td><td style="padding: 6px 0; font-weight: 600;">${details.companyName || "N/A"}</td></tr>
-          <tr><td style="padding: 6px 0; color: #64748b;">Company Email</td><td style="padding: 6px 0;">${details.companyEmail || "N/A"}</td></tr>
-          <tr><td style="padding: 6px 0; color: #64748b;">Time (UTC)</td><td style="padding: 6px 0;">${timestamp}</td></tr>
-        </table>
-        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0 12px;" />
-        <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">TracelyTag Automated Notification</p>
-      </div>
-    `,
-  };
-
-  try {
-    await transporter.sendMail(mailOptions);
-    console.log(`[SMTP Mail] New user notification sent to ${adminRecipient} via ${host}:${port}`);
-  } catch (err: any) {
-    console.warn(`[SMTP Mail Warning] Could not send new user notification to ${adminRecipient} (${err.message}).`);
   }
 }

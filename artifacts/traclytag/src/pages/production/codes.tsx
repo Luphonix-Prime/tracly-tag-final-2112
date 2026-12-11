@@ -32,7 +32,9 @@ import {
   ChevronDown,
   ChevronsUpDown,
   QrCode,
-  X
+  X,
+  Layers,
+  Package
 } from "lucide-react";
 import { format } from "date-fns";
 import { ComboBox } from "@/components/ari/pickers";
@@ -192,8 +194,8 @@ function DataMatrixBarcode({
   return (
     <canvas 
       ref={canvasRef} 
-      className="max-w-full aspect-square"
-      style={{ width: `${size}px`, height: `${size}px` }} 
+      className="block max-w-full aspect-square"
+      style={{ width: `${size}px`, height: "auto" }} 
     />
   );
 }
@@ -437,8 +439,8 @@ const renderGs1Text = (codeObj: any, onCopy: () => void) => {
   if (parsed.sscc) {
     const validSscc = fixSsccCheckDigit(parsed.sscc);
     return (
-      <div className="w-full flex items-center justify-between gap-1 font-mono">
-        <div className="text-xs font-bold text-slate-900">(00){validSscc}</div>
+      <div className="w-full min-w-0 flex items-start justify-between gap-1.5 font-mono">
+        <div className="min-w-0 break-all text-[11px] leading-snug font-bold text-slate-900">(00){validSscc}</div>
         <button type="button" onClick={onCopy} className="text-slate-400 hover:text-blue-600 p-0.5 rounded cursor-pointer transition-colors shrink-0" title="Copy raw DataMatrix code">
           <Copy className="h-4 w-4" />
         </button>
@@ -465,8 +467,8 @@ const renderGs1Text = (codeObj: any, onCopy: () => void) => {
     <div className="text-[11px] font-mono text-slate-900 text-left space-y-0.5 w-full leading-tight">
       {/* If GTIN is available, show (01) line */}
       {rawGtin ? (
-        <div className="flex items-center justify-between gap-1">
-          <span className="font-bold text-blue-700">(01){rawGtin}</span>
+        <div className="min-w-0 flex items-start justify-between gap-1.5">
+          <span className="min-w-0 break-all leading-snug font-bold text-blue-700">(01){rawGtin}</span>
           <button
             type="button"
             onClick={onCopy}
@@ -802,11 +804,11 @@ export default function Codes() {
     }
     return out;
   })();
-  const productOptions = [{ value: "all", label: "All Products", isAll: true }, ...(products as any[]).map((p) => ({ value: String(p.id), label: p.name, sub: p.skuId }))];
+  const productOptions = [{ value: "all", label: "All products", isAll: true }, ...(products as any[]).map((p) => ({ value: String(p.id), label: p.name, sub: p.skuId }))];
   // Batch filter lists only batches that already have generated codes (and belong to the chosen product)
   const reportBatchIds = new Set((reportData as any[]).map((r) => r.batchId));
   const batchOptions = [
-    { value: "all", label: "All Batches", isAll: true },
+    { value: "all", label: "All batches", isAll: true },
     ...(batches as any[])
       .filter((b) => reportBatchIds.has(b.id) && (!filterProductId || b.productId === filterProductId))
       .map((b) => ({
@@ -819,40 +821,71 @@ export default function Codes() {
   ];
   const rowKey = (row: any) => `${row.batchId}|${row.createdAt || ""}`;
   const fmtNum = (n: number) => new Intl.NumberFormat("en-IN").format(Number(n) || 0);
+  // v3 KPI cards (owner, 2026-12-07): totals from the code runs already loaded (all runs, not the filters); no new API.
+  // v4: same totals; icons are presentation only.
+  const kpis: { label: string; value: number; note: string; icon: typeof QrCode }[] = [
+    { label: "Code runs", value: (reportData as any[]).length, note: "Generation requests", icon: List },
+    { label: "QR codes", value: (reportData as any[]).reduce((sum, r) => sum + (Number(r.total) || 0), 0), note: "Generated in all runs", icon: QrCode },
+    { label: "Batches", value: reportBatchIds.size, note: "With generated codes", icon: Layers },
+    { label: "Products", value: new Set((reportData as any[]).map((r) => r.productId)).size, note: "With generated codes", icon: Package },
+  ];
 
   return (
-    <div className="ari-pg sheet-sc">
+    <div className="ari-pg v4 sheet-sc">
       <span className="glow a" aria-hidden="true"></span>
       <span className="glow b" aria-hidden="true"></span>
 
       <header className="ph ent">
+        {/* v3: eyebrow instead of the breadcrumb (owner, 2026-12-07). Was:
         <nav className="bc" aria-label="Breadcrumb">
           <a href="#">Production</a>
           <ChevronRight />
           <span>Generate codes</span>
         </nav>
-        <div className="ph-r">
-          <div>
-            <h1>Generate Product Codes</h1>
-            <p>Manage and track unique serialization codes for product inventory.</p>
+        */}
+        {/* v4 (owner, 2026-12-07): light hero card with title, actions and KPI cards. */}
+        <div className="hero">
+          <div className="ph-r">
+            <div>
+              <span className="eb">Production</span>
+              {/* Was: "Generate Product Codes" / "Manage and track unique serialization codes for product inventory." */}
+              <h1>Generate codes</h1>
+              <p>Every QR code run, by product and batch. View or download the codes of any run.</p>
+            </div>
+            <div className="ph-a">
+              {/* v4: Export moved here from the toolbar (same handler, same count). */}
+              <button type="button" className="btn2" onClick={handleExportReport}>
+                <Download /> <span>Export CSV ({filteredReport.length})</span>
+              </button>
+              <button type="button" className="btn" onClick={() => setLocation("/production/codes/new")}>
+                <Plus /> Generate new
+              </button>
+            </div>
           </div>
-          <div className="ph-a">
-            <button type="button" className="btn" onClick={() => setLocation("/production/codes/new")}>
-              <Plus /> Generate new
-            </button>
-          </div>
+
+          <section className="kpis" aria-label="Overview">
+            {kpis.map((k) => (
+              <div className="kpi" key={k.label}>
+                <i className="ki" aria-hidden="true"><k.icon /></i>
+                <span>{k.label}</span>
+                {isLoadingReport ? <span className="sk" style={{ width: 48, height: 22 }} /> : <b>{fmtNum(k.value)}</b>}
+                <small title={k.note}>{isLoadingReport ? <>&nbsp;</> : k.note}</small>
+              </div>
+            ))}
+          </section>
         </div>
       </header>
 
       <section className="body ent">
+
         <div className="tb">
-          <label className="srch">
+          <label className="srch s3">
             <Search />
             <input
               type="text"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
-              placeholder="Search by product, SKU or batch no..."
+              placeholder="Search product, SKU or batch no."
               aria-label="Search by product, SKU or batch"
             />
           </label>
@@ -866,7 +899,7 @@ export default function Codes() {
                 setFilterBatchId(undefined); // Reset batch when product changes
                 setCurrentPage(1);
               }}
-              placeholder="All Products"
+              placeholder="All products"
               searchPlaceholder="Search by name or SKU..."
               countNoun="products"
               countNounOne="product"
@@ -879,24 +912,31 @@ export default function Codes() {
               options={batchOptions}
               value={filterBatchId ? String(filterBatchId) : "all"}
               onChange={(v) => { setFilterBatchId(v === "all" ? undefined : parseInt(v)); setCurrentPage(1); }}
-              placeholder="All Batches"
+              placeholder="All batches"
               searchPlaceholder="Search batch no..."
               countNoun="batches"
               countNounOne="batch"
               emptyText="No batches found"
             />
           </div>
-          <button type="button" className="btn2" onClick={handleClearFilters} title="Reset Filters">
+          <button type="button" className="btn2" onClick={handleClearFilters} title="Reset filters">
             <RotateCcw /> Reset
           </button>
+          {/* v4: Export CSV moved to the hero (same button). Was here:
           <span className="sp" />
-          <button type="button" className="btn2" onClick={handleExportReport}>
-            <Download /> <span>Export CSV ({filteredReport.length})</span>
-          </button>
+          <button type="button" className="btn2" onClick={handleExportReport}>…Export CSV ({filteredReport.length})</button>
+          */}
         </div>
 
-        <div className="tw">
-          <table className="tbl">
+        <div className="tw3">
+          <table className="tbl tbl3">
+            <colgroup>
+              <col style={{ width: "33%" }} />
+              <col style={{ width: "26%" }} />
+              <col style={{ width: "13%" }} />
+              <col style={{ width: "16%" }} />
+              <col style={{ width: "12%" }} />
+            </colgroup>
             <thead>
               <tr>
                 <SortHead k="productName" label="Product · SKU" />
@@ -933,7 +973,7 @@ export default function Codes() {
                   <td colSpan={5} className="et">
                     <div className="empty">
                       <div className="ei g"><Search /></div>
-                      <p>No batches found matching criteria.</p>
+                      <p>No code runs match your filters</p>
                       <span>Try a different search or reset the filters.</span>
                       <button type="button" className="btn2" onClick={handleClearFilters}><RotateCcw /> Reset filters</button>
                     </div>
@@ -949,12 +989,13 @@ export default function Codes() {
                       <td>
                         <div className="nm">
                           <div>
-                            <b>{row.productName}</b>
+                            <b title={row.productName}>{row.productName}</b>
                             <span className="sku">{row.size || skuOfProduct(row.productId)}</span>
                           </div>
                         </div>
                       </td>
-                      <td>
+                      {/* v3 QC: this cell may wrap so the Run / Expired tags are never cut off. */}
+                      <td className="wr">
                         <span className="bno">{row.batchNumber}</span>
                         {info && info.runs > 1 && <span className="run" title={`Run ${info.run} of ${info.runs} for this batch`}>Run {info.run}</span>}
                         {isExpiredBatch(b) && <span className="pill bad sm">Expired</span>}
@@ -983,26 +1024,26 @@ export default function Codes() {
               )}
             </tbody>
           </table>
-
-          {!isLoadingReport && sortedReport.length > 0 && (
-            <div className="pgr">
-              <span>
-                Showing <b>{(v2Page - 1) * V2_PER_PAGE + 1}–{Math.min(sortedReport.length, v2Page * V2_PER_PAGE)}</b> of <b>{fmtNum(sortedReport.length)}</b> records
-              </span>
-              <div className="pgb">
-                <button type="button" className="pgn" disabled={v2Page === 1} onClick={() => setCurrentPage(v2Page - 1)} title="Previous"><ChevronLeft /></button>
-                {pageList.map((n, i) =>
-                  n === "…" ? (
-                    <span key={`e${i}`} className="pge">…</span>
-                  ) : (
-                    <button type="button" key={n} className={cn("pgn", n === v2Page && "on")} onClick={() => setCurrentPage(n)} aria-current={n === v2Page ? "page" : undefined}>{n}</button>
-                  )
-                )}
-                <button type="button" className="pgn" disabled={v2Page === v2Pages} onClick={() => setCurrentPage(v2Page + 1)} title="Next"><ChevronRight /></button>
-              </div>
-            </div>
-          )}
         </div>
+
+        {!isLoadingReport && sortedReport.length > 0 && (
+          <div className="pgr">
+            <span>
+              Showing <b>{(v2Page - 1) * V2_PER_PAGE + 1}–{Math.min(sortedReport.length, v2Page * V2_PER_PAGE)}</b> of <b>{fmtNum(sortedReport.length)}</b> records
+            </span>
+            <div className="pgb">
+              <button type="button" className="pgn" disabled={v2Page === 1} onClick={() => setCurrentPage(v2Page - 1)} title="Previous"><ChevronLeft /></button>
+              {pageList.map((n, i) =>
+                n === "…" ? (
+                  <span key={`e${i}`} className="pge">…</span>
+                ) : (
+                  <button type="button" key={n} className={cn("pgn", n === v2Page && "on")} onClick={() => setCurrentPage(n)} aria-current={n === v2Page ? "page" : undefined}>{n}</button>
+                )
+              )}
+              <button type="button" className="pgn" disabled={v2Page === v2Pages} onClick={() => setCurrentPage(v2Page + 1)} title="Next"><ChevronRight /></button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* dialog modal for Generate New */}
@@ -1179,14 +1220,8 @@ export default function Codes() {
       {/* dialog modal for View Batch QR Codes */}
       <Dialog open={viewCodesDialogOpen} onOpenChange={setViewCodesDialogOpen}>
         <DialogContent
-          className="ari-pg ari-dlg max-w-none max-h-[88vh] flex flex-col p-0 gap-0 overflow-hidden rounded-[18px] border-0 transition-[width,max-width] duration-200"
-          style={{
-            width:
-              viewMode === "list"
-                ? "min(960px, calc(100vw - 48px))"
-                : `min(${Math.max(580, gridCols * 260 + 80)}px, calc(100vw - 48px))`,
-            maxWidth: "calc(100vw - 48px)",
-          }}
+          style={{ maxWidth: "min(1440px, calc(100vw - 40px))" }}
+          className="ari-pg ari-dlg w-[calc(100vw-40px)] !max-w-[min(1440px,calc(100vw-40px))] max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden rounded-[18px] border-0"
         >
           <DialogHeader className="dlg-h text-left space-y-0">
             <div>
@@ -1212,10 +1247,10 @@ export default function Codes() {
                 <button type="button" className={cn(viewMode === "list" && "on")} onClick={() => setViewMode("list")}><List /> List</button>
               </div>
               {viewMode === "grid" && (
-                <div className="cols">
-                  <span>Columns</span>
-                  <Slider value={[gridCols]} onValueChange={(val) => setGridCols(val[0] || 3)} min={1} max={6} step={1} className="w-32 cursor-pointer" />
-                  <b>{gridCols}</b>
+                <div className="cols shrink-0">
+                  <span className="shrink-0 whitespace-nowrap">Columns</span>
+                  <Slider value={[gridCols]} onValueChange={(val) => setGridCols(val[0] || 3)} min={1} max={6} step={1} className="w-32 shrink-0 cursor-pointer" />
+                  <b className="shrink-0">{gridCols}</b>
                 </div>
               )}
               <span className="sp" />
@@ -1237,10 +1272,14 @@ export default function Codes() {
                 No codes found in this batch.
               </div>
             ) : viewMode === "grid" ? (
-              <div
-                className="grid gap-4"
-                style={{ gridTemplateColumns: `repeat(${gridCols}, minmax(220px, 1fr))` }}
-              >
+              <div className={`grid gap-4 ${
+                gridCols === 1 ? "grid-cols-1" :
+                gridCols === 2 ? "grid-cols-2" :
+                gridCols === 3 ? "grid-cols-3" :
+                gridCols === 4 ? "grid-cols-4" :
+                gridCols === 5 ? "grid-cols-5" :
+                "grid-cols-6"
+              }`}>
                 {viewCodesList.map((code) => {
                   const parsedCode = parseGs1Raw(code.rawString);
                   const serialVal = parsedCode.serial || code.serialNumber || (code.rawString && !code.rawString.startsWith("00") && !code.rawString.startsWith("(01)") && !code.rawString.startsWith("INVALID_") ? code.rawString : "");

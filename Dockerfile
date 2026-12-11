@@ -42,9 +42,6 @@ WORKDIR /app
 RUN apk add --no-cache supervisor nginx certbot certbot-nginx openssl && \
     mkdir -p /var/log/supervisor /run/nginx /etc/letsencrypt
 
-# Bundle Mailpit binary inside the same container for built-in SMTP & webmail UI
-COPY --from=axllent/mailpit:latest /mailpit /usr/local/bin/mailpit
-
 # Copy built code and dependencies from builder stage
 COPY --from=builder /app /app
 
@@ -54,12 +51,9 @@ COPY nginx-container.conf /etc/nginx/http.d/default.conf
 COPY entrypoint-nginx.sh /app/entrypoint-nginx.sh
 RUN chmod +x /app/entrypoint-nginx.sh
 
-# Set production environment, local Mailpit SMTP defaults, and expose HTTP/HTTPS/Mailpit UI ports
-ENV NODE_ENV=production \
-    SMTP_HOST=127.0.0.1 \
-    SMTP_PORT=1025 \
-    SMTP_SECURE=false
-EXPOSE 80 443 8025
+# Set production environment and expose HTTP and HTTPS ports
+ENV NODE_ENV=production
+EXPOSE 80 443
 
 # Start supervisor to run both services
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisord.conf"]

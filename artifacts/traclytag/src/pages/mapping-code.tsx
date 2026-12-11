@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { 
   ChevronRight, Search, Filter, Download, Eye, ChevronLeft, QrCode, Maximize2, Loader2,
   Lock, EyeOff, ShieldCheck, Fingerprint, Smartphone, CheckCircle2, AlertCircle, ArrowRight, Printer, Check,
-  Camera, Volume2, RefreshCw, Wifi, Keyboard, ClipboardList, Info, Clock, CheckCircle, ChevronDown, SlidersHorizontal, RotateCcw
+  Camera, Volume2, RefreshCw, Wifi, Keyboard, ClipboardList, Info, Clock, CheckCircle, ChevronDown, SlidersHorizontal, RotateCcw, Percent
 } from "lucide-react";
 import { ComboBox } from "@/components/ari/pickers";
 import { cn } from "@/lib/utils";
@@ -516,9 +516,9 @@ export default function MappingCode() {
     </>
   );
   const rowKey = (r: any) => `${r.batchId}|${r.createdAt || ""}`;
-  const productOptions = [{ value: "all", label: "All Products", isAll: true }, ...(products as any[]).map((p) => ({ value: p.id.toString(), label: p.name, sub: p.skuId }))];
+  const productOptions = [{ value: "all", label: "All products", isAll: true }, ...(products as any[]).map((p) => ({ value: p.id.toString(), label: p.name, sub: p.skuId }))];
   const batchOptions = [
-    { value: "all", label: "All Batches", isAll: true },
+    { value: "all", label: "All batches", isAll: true },
     ...(batches as any[])
       .filter((b) => filterProductId === "all" || b.productId?.toString() === filterProductId)
       .map((b) => ({ value: b.id.toString(), label: b.batchNumber, tag: isExpiredBatch(b.id) ? "Expired" : undefined, tagTone: "bad" as const })),
@@ -545,46 +545,59 @@ export default function MappingCode() {
   })();
 
   return (
-    <div className="ari-pg sheet-sc">
+    <div className="ari-pg v4 sheet-sc">
       <span className="glow a" aria-hidden="true"></span>
       <span className="glow b" aria-hidden="true"></span>
 
       <header className="ph ent">
+        {/* v3: eyebrow instead of the breadcrumb (owner, 2026-12-07). Was:
         <nav className="bc" aria-label="Breadcrumb">
           <a href="#">Production</a>
           <ChevronRight />
           <span>Mapping code</span>
         </nav>
-        <div className="ph-r">
-          <div>
-            <h1>Mapping Code</h1>
-            <p>Track how many QR codes of each batch are mapped into shippers and pallets.</p>
+        */}
+        {/* v4 (owner, 2026-12-07): light hero card with title, actions and KPI cards. */}
+        <div className="hero">
+          <div className="ph-r">
+            <div>
+              <span className="eb">Production</span>
+              {/* Was: "Mapping Code" */}
+              <h1>Mapping code</h1>
+              <p>Track how many QR codes of each batch are mapped into shippers and pallets.</p>
+            </div>
+            <div className="ph-a">
+              <span className="upd">{refreshing ? "Refreshing…" : `Updated ${updatedLabel}`}</span>
+              <button type="button" className="btn2" onClick={doRefresh} disabled={refreshing}>
+                {refreshing ? <span className="spin" /> : <RefreshCw />} Refresh
+              </button>
+              {/* v4: Export moved here from the toolbar (same handler, same count). */}
+              <button type="button" className="btn2" onClick={handleExportXLSX}>
+                <Download /> <span>Export CSV ({filteredReport.length})</span>
+              </button>
+            </div>
           </div>
-          <div className="ph-a">
-            <span className="upd">{refreshing ? "Refreshing…" : `Updated ${updatedLabel}`}</span>
-            <button type="button" className="btn2" onClick={doRefresh} disabled={refreshing}>
-              {refreshing ? <span className="spin" /> : <RefreshCw />} Refresh
-            </button>
-          </div>
+
+          {!isLoadingReport && v2Rows.length > 0 && (
+            // Same 4 numbers and the same "only when rows" condition; v4 adds icons. Was: <div className="kp">.
+            <section className="kpis" aria-label="Overview">
+              <div className="kpi"><i className="ki" aria-hidden="true"><QrCode /></i><span>Total QR codes</span><b>{nfmt.format(totals.t)}</b><small>{isFiltered ? "Filtered list" : "All code runs"}</small></div>
+              <div className="kpi"><i className="ki" aria-hidden="true"><CheckCircle2 /></i><span>Mapped</span><b className="ok">{nfmt.format(totals.m)}</b><small>Into shippers and pallets</small></div>
+              <div className="kpi"><i className="ki" aria-hidden="true"><Clock /></i><span>Remaining</span><b className="wa">{nfmt.format(totals.t - totals.m)}</b><small>Not mapped yet</small></div>
+              <div className="kpi"><i className="ki" aria-hidden="true"><Percent /></i><span>Overall mapped</span><b>{totalPct}%</b><span className="kbar" aria-hidden="true"><i style={{ width: `${totalPct}%` }} /></span></div>
+            </section>
+          )}
         </div>
       </header>
 
       <section className="body ent">
-        {!isLoadingReport && v2Rows.length > 0 && (
-          <div className="kp">
-            <div><span>Total QR codes{isFiltered ? " · filtered" : ""}</span><b>{nfmt.format(totals.t)}</b></div>
-            <div><span>Mapped</span><b className="ok">{nfmt.format(totals.m)}</b></div>
-            <div><span>Remaining</span><b className="wa">{nfmt.format(totals.t - totals.m)}</b></div>
-            <div><span>Overall mapped</span><b>{totalPct}%</b><div className="prg"><i style={{ width: `${totalPct}%` }} /></div></div>
-          </div>
-        )}
 
         <div className="tb">
-          <label className="srch">
+          <label className="srch s3">
             <Search />
             <input
               type="text"
-              placeholder="Search by product or batch no..."
+              placeholder="Search product or batch no."
               value={searchTerm}
               onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
               aria-label="Search by product or batch"
@@ -596,7 +609,7 @@ export default function MappingCode() {
               options={productOptions}
               value={filterProductId}
               onChange={(v) => { setFilterProductId(v); setFilterBatchId("all"); setCurrentPage(1); }}
-              placeholder="All Products"
+              placeholder="All products"
               searchPlaceholder="Search by name or SKU..."
               countNoun="products"
               countNounOne="product"
@@ -609,18 +622,18 @@ export default function MappingCode() {
               options={batchOptions}
               value={filterBatchId}
               onChange={(v) => { setFilterBatchId(v); setCurrentPage(1); }}
-              placeholder="All Batches"
+              placeholder="All batches"
               searchPlaceholder="Search batch no..."
               countNoun="batches"
               countNounOne="batch"
               emptyText="No batches found"
             />
           </div>
-          <button type="button" className="btn2" onClick={resetAll} title="Reset Filters"><RotateCcw /> Reset</button>
+          <button type="button" className="btn2" onClick={resetAll} title="Reset filters"><RotateCcw /> Reset</button>
+          {/* v4: Export CSV moved to the hero (same button). Was here:
           <span className="sp" />
-          <button type="button" className="btn2" onClick={handleExportXLSX}>
-            <Download /> <span>Export CSV ({filteredReport.length})</span>
-          </button>
+          <button type="button" className="btn2" onClick={handleExportXLSX}>…Export CSV ({filteredReport.length})</button>
+          */}
         </div>
 
         <div className="fbar">
@@ -637,8 +650,9 @@ export default function MappingCode() {
           </div>
         </div>
 
-        <div className="tw">
-          <table className="tbl">
+        <div className="tw3">
+          {/* v3: columns sized by content (7–8 columns do not fit fixed widths at 1366); product names may wrap. */}
+          <table className="tbl tbl3 mp">
             <thead>
               <tr>
                 {groupByProduct ? <th>Product / batch</th> : (<><th>Product · SKU</th><th>Batch</th></>)}
@@ -672,7 +686,7 @@ export default function MappingCode() {
                   <td colSpan={groupByProduct ? 7 : 8} className="et">
                     <div className="empty">
                       <div className="ei g"><Search /></div>
-                      <p>No active batch serialization data found matching criteria.</p>
+                      <p>No batches match your filters</p>
                       <span>Try a different search, status or reset the filters.</span>
                       <button type="button" className="btn2" onClick={resetAll}><RotateCcw /> Reset filters</button>
                     </div>
@@ -750,27 +764,27 @@ export default function MappingCode() {
               )}
             </tbody>
           </table>
-
-          {!isLoadingReport && units.length > 0 && (
-            <div className="pgr">
-              <span>
-                Showing <b>{(v2Page - 1) * V2_PER_PAGE + 1}–{Math.min(units.length, v2Page * V2_PER_PAGE)}</b> of <b>{units.length}</b> {groupByProduct ? "products" : "batches"}
-              </span>
-              <div className="pgb">
-                <button type="button" className="pgn" disabled={v2Page === 1} onClick={() => setCurrentPage(v2Page - 1)} title="Previous"><ChevronLeft /></button>
-                {Array.from({ length: v2Pages }, (_, i) => i + 1)
-                  .filter((n) => v2Pages <= 7 || n === 1 || n === v2Pages || Math.abs(n - v2Page) <= 1)
-                  .map((n, i, arr) => (
-                    <Fragment key={n}>
-                      {i > 0 && n - arr[i - 1] > 1 && <span className="pge">…</span>}
-                      <button type="button" className={cn("pgn", n === v2Page && "on")} onClick={() => setCurrentPage(n)} aria-current={n === v2Page ? "page" : undefined}>{n}</button>
-                    </Fragment>
-                  ))}
-                <button type="button" className="pgn" disabled={v2Page === v2Pages} onClick={() => setCurrentPage(v2Page + 1)} title="Next"><ChevronRight /></button>
-              </div>
-            </div>
-          )}
         </div>
+
+        {!isLoadingReport && units.length > 0 && (
+          <div className="pgr">
+            <span>
+              Showing <b>{(v2Page - 1) * V2_PER_PAGE + 1}–{Math.min(units.length, v2Page * V2_PER_PAGE)}</b> of <b>{nfmt.format(units.length)}</b> {groupByProduct ? "products" : "batches"}
+            </span>
+            <div className="pgb">
+              <button type="button" className="pgn" disabled={v2Page === 1} onClick={() => setCurrentPage(v2Page - 1)} title="Previous"><ChevronLeft /></button>
+              {Array.from({ length: v2Pages }, (_, i) => i + 1)
+                .filter((n) => v2Pages <= 7 || n === 1 || n === v2Pages || Math.abs(n - v2Page) <= 1)
+                .map((n, i, arr) => (
+                  <Fragment key={n}>
+                    {i > 0 && n - arr[i - 1] > 1 && <span className="pge">…</span>}
+                    <button type="button" className={cn("pgn", n === v2Page && "on")} onClick={() => setCurrentPage(n)} aria-current={n === v2Page ? "page" : undefined}>{n}</button>
+                  </Fragment>
+                ))}
+              <button type="button" className="pgn" disabled={v2Page === v2Pages} onClick={() => setCurrentPage(v2Page + 1)} title="Next"><ChevronRight /></button>
+            </div>
+          </div>
+        )}
         <p className="srcn"><Info /> Mapping (QR → shipper → pallet) is done on the mobile app or the mapping device at the line. This page shows the result.</p>
       </section>
 

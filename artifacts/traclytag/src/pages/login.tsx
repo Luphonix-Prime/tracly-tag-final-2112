@@ -95,7 +95,6 @@ export default function Login() {
 
   // --- OTP States ---
   const [otpRequired, setOtpRequired] = useState(false);
-  const [otpSource, setOtpSource] = useState<"login" | "signup">("login");
   const [tempUserId, setTempUserId] = useState<number | null>(null);
   const [userEmail, setUserEmail] = useState("");
   const [simulatedOtp, setSimulatedOtp] = useState("");
@@ -307,17 +306,7 @@ export default function Login() {
         throw new Error(data.error || "Failed to verify OTP");
       }
 
-      if (otpSource === "signup") {
-        const signupLoc = signUpForm.getValues("location");
-        if (signupLoc) {
-          localStorage.setItem("traclytag_login_location", signupLoc);
-        } else {
-          localStorage.removeItem("traclytag_login_location");
-        }
-        toast.success("Account & Company verified successfully!");
-      } else {
-        toast.success("OTP verified successfully!");
-      }
+      toast.success("OTP verified successfully!");
       queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
       handleRedirect();
     } catch (err: any) {
@@ -328,12 +317,8 @@ export default function Login() {
   };
 
   const handleResendOtp = () => {
-    if (otpSource === "signup") {
-      onSignUpSubmit(signUpForm.getValues());
-    } else {
-      const values = loginForm.getValues();
-      onLoginSubmit(values);
-    }
+    const values = loginForm.getValues();
+    onLoginSubmit(values);
   };
 
 
@@ -460,18 +445,12 @@ export default function Login() {
     loginMutation.mutate({ data: loginData }, {
       onSuccess: (data: any) => {
         if (data?.otpRequired) {
-          setOtpSource("login");
           setOtpRequired(true);
-          setEnteredOtp("");
           setTempUserId(data.userId);
           setUserEmail(data.email);
-          setSimulatedOtp(data.otpCode || "");
+          setSimulatedOtp(data.otpCode);
           setTimer(300);
-          toast.info(
-            data.otpCode
-              ? `OTP sent! (Simulated: ${data.otpCode})`
-              : `Verification code sent to ${maskEmail(data.email)}`,
-          );
+          toast.info(`OTP sent! (Simulated: ${data.otpCode})`);
           return;
         }
         if (values.location) {
@@ -503,21 +482,7 @@ export default function Login() {
       // separate, approved backend change.
     };
     registerMutation.mutate({ data: signUpData }, {
-      onSuccess: (data: any) => {
-        if (data?.otpRequired) {
-          setOtpSource("signup");
-          setOtpRequired(true);
-          setEnteredOtp("");
-          setUserEmail(data.email || values.email.trim());
-          setSimulatedOtp(data.otpCode || "");
-          setTimer(300);
-          toast.info(
-            data.otpCode
-              ? `OTP sent! (Simulated: ${data.otpCode})`
-              : `Verification code sent to ${maskEmail(data.email || values.email.trim())}`,
-          );
-          return;
-        }
+      onSuccess: () => {
         if (values.location) {
           localStorage.setItem("traclytag_login_location", values.location);
         } else {

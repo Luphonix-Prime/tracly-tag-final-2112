@@ -5,7 +5,7 @@ Read this file and `UI-REDESIGN.md` before doing anything in this repo.
 ## The project
 - This repo is the ARIONTRA Admin Panel (the code is still branded "TraclyTag"). We are doing a **UI/UX redesign only**.
 - **Golden rule: change how the admin panel looks, never what it does.**
-- Work only on branch **`ui-redesign`**. `main` is the untouched baseline: never check it out to edit, never commit to it, never merge, never deploy.
+- Work only on branch **`ui-upgrade-07-12-2026`** (owner, 2026-12-07: all Design System v3 work goes here). It starts from `ui-redesign` plus the v3 commits; `ui-redesign` stays at the pushed v2 state (`eecc548`), do not commit to it. `main` is the untouched baseline: never check it out to edit, never commit to it, never merge, never deploy.
 - `UI-REDESIGN.md` (repo root) is the source of truth: status per screen, per-page decisions, scope exceptions the owner approved (§3), roles (§3a), backend work for other teams (§4), things to hide (§5), test steps (§7), change log (§8).
 - Frontend: `artifacts/traclytag` (React 19, Vite, Tailwind v4, shadcn/Radix). Backend: `artifacts/api-server` (Express + Drizzle + PostgreSQL). Shared DB schema: `lib/db`.
 
@@ -26,6 +26,7 @@ Read this file and `UI-REDESIGN.md` before doing anything in this repo.
 7. **Push only after the owner explicitly says to push.** Design approval is not push approval. Push approval is not merge or deploy approval.
 
 ## UI code rules
+- **No popups (or drawers) for Edit or any form (owner, 2026-12-08):** Edit / Add / forms are pages with their own route (see `UI-REDESIGN.md` §3 exception 14). Only small Delete / Regenerate confirms, read-only viewers and the Customer scan history drawer may stay as popups.
 - Reuse the classes in `artifacts/traclytag/src/styles/ari-v2.css` and the shared dropdowns/pickers in `artifacts/traclytag/src/components/ari/pickers.tsx` (ComboBox / SelectMenu). **Never use a native `<select>`.** Date fields allow typing DD/MM/YYYY and picking from a calendar.
 - Add each redesigned route to `isV2Page` in `artifacts/traclytag/src/components/layout/AppLayout.tsx`.
 - Desktop/laptop only (check at 1366×768). No mobile layouts for admin screens. The public customer verify page is the only mobile page.
@@ -41,8 +42,20 @@ Read this file and `UI-REDESIGN.md` before doing anything in this repo.
 - Mapping Code page is monitoring only (in-admin mapping is removed).
 - More decisions per page are in `UI-REDESIGN.md`.
 
-## What is next (order)
-1. **Settings** (`pages/settings.tsx`): design in `design-previews/admin-pages-v2.html` → Settings. Its code was written earlier but never pushed and is lost, so it must be redone.
+## Working mode (owner, 2026-12-07) — overrides the per-page approval wait
+- Do NOT ask the owner for confirmation page by page. The v3 design system (`CLAUDE-CODE-HANDOFF.md` §5 + `design-previews/products-shell-v3.html`) is the approved look for every remaining page; apply it and keep going until no page is left.
+- **No browser checks** (token cost). Instead review every changed line yourself before each commit: same API calls / fields / routes / permissions, no native `<select>`, nothing deleted (comment out), JSX/CSS side effects on other pages, 1366×768 fit. Then run the typecheck.
+- One commit per page (code), plus the `UI-REDESIGN.md` update. **Push only when the owner says "push".**
+- Where a page needs an owner decision that the docs do not settle, choose the option that changes no data or behaviour, note it in `UI-REDESIGN.md` under the page, and continue.
+- Keep token use low: read only what you need, no screenshots.
+
+## What is next (order) — updated 2026-12-07 for Design System v3
+Owner handoff `CLAUDE-CODE-HANDOFF.md` (Design System v3) is the look for every page; preview `design-previews/products-shell-v3.html`.
+0. Done: v3 shell + Products list (browser check still pending). Settings was redone and pushed (`ded4fde`); the old `settings-redesign.patch` is obsolete (it does not apply).
+1. Re-skin the other v2 pages to v3, in this order: Add / Edit Product, Batches + Add Batch, Generate Codes list + form, Mapping Code, Customer Scan, Reports, Profile, Settings.
+2. Then the old pages below (restyle their v2 previews to v3 first):
+Old list (kept for reference):
+1. ~~Settings~~ (done, `ded4fde`)
 2. Marketed By (`pages/marketed-by.tsx`): `design-previews/marketed-by-v2.html`
 3. System (`pages/system.tsx`): `design-previews/admin-pages-v2.html` → System
 4. Users (`pages/users.tsx`, `pages/new-user.tsx`): admin-pages preview → Users

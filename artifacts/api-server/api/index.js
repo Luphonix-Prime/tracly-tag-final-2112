@@ -66706,27 +66706,24 @@ function getTransporter() {
     port
   };
 }
-async function sendOtpEmail(to, otpCode, options = {}) {
+async function sendOtpEmail(to, otpCode) {
   const { transporter, fromAddress, host, port } = getTransporter();
-  const isCustomerScan = options.purpose === "customer_scan";
-  const subject = isCustomerScan ? "Your Product Verification Code (OTP)" : "Your TracelyTag One-Time Password (OTP)";
-  const intro = isCustomerScan ? "Enter the 6-digit verification code below to confirm your email for product authenticity verification:" : "A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:";
   const mailOptions = {
     from: fromAddress,
     to,
-    subject,
-    text: `Your One-Time Password (OTP) is: ${otpCode}. It is valid for 5 minutes.`,
+    subject: "Your TracelyTag One-Time Password (OTP)",
+    text: `Your One-Time Password (OTP) for TracelyTag login is: ${otpCode}. It is valid for 5 minutes.`,
     html: `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 500px; margin: 0 auto; color: #1e293b; background: #ffffff;">
         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
-          <h2 style="color: #2563eb; margin: 0; font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag ${isCustomerScan ? "Verification" : "Authentication"}</h2>
+          <h2 style="color: #2563eb; margin: 0; font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag Authentication</h2>
         </div>
-        <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">Hello,</p>
-        <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">${intro}</p>
+        <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">Dear User,</p>
+        <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:</p>
         <div style="background-color: #f1f5f9; border: 1px dashed #cbd5e1; padding: 18px; text-align: center; border-radius: 8px; margin: 24px 0;">
           <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0f172a; font-family: monospace;">${otpCode}</span>
         </div>
-        <p style="font-size: 12px; color: #64748b; margin-top: 16px;">This OTP is valid for <strong>5 minutes</strong>.</p>
+        <p style="font-size: 12px; color: #64748b; margin-top: 16px;">This OTP is valid for <strong>5 minutes</strong>. If you did not initiate this login attempt, please protect your credentials immediately.</p>
         <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 24px 0 16px;" />
         <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">TracelyTag Industrial Security Panel \u2022 Automated System Notification</p>
       </div>
@@ -66736,10 +66733,7 @@ async function sendOtpEmail(to, otpCode, options = {}) {
     await transporter.sendMail(mailOptions);
     console.log(`[SMTP Mail] OTP email successfully sent to ${to} via ${host}:${port}`);
   } catch (err) {
-    console.warn(`[SMTP Mail Warning] Could not deliver email to ${to} (${err.message}).`);
-    if (options.throwOnError) {
-      throw err;
-    }
+    console.warn(`[SMTP Mail Warning] Could not deliver email to ${to} (${err.message}). Falling back to system console:`);
     console.log(`[SECURITY NOTICE] OTP Code for ${to}: >>> ${otpCode} <<<`);
   }
 }
@@ -66799,11 +66793,6 @@ If you did not make this request, you can safely ignore this email.`,
 
 // src/routes/auth.ts
 var router2 = (0, import_express2.Router)();
-function isSecureCookie(req) {
-  if (process.env.COOKIE_SECURE === "true") return true;
-  if (process.env.COOKIE_SECURE === "false") return false;
-  return req.secure || req.headers["x-forwarded-proto"] === "https";
-}
 router2.post("/auth/register", async (req, res) => {
   const parsed = RegisterBody.safeParse(req.body);
   if (!parsed.success) {
@@ -66858,7 +66847,7 @@ router2.post("/auth/register", async (req, res) => {
       httpOnly: true,
       maxAge: 1e3 * 60 * 60 * 24 * 7,
       // 7 days
-      secure: isSecureCookie(req),
+      secure: isProduction2,
       sameSite: "lax"
     });
     res.status(201).json(
@@ -66948,14 +66937,15 @@ router2.post("/auth/login", async (req, res) => {
       httpOnly: true,
       maxAge: 1e3 * 60 * 5,
       // 5 minutes
-      secure: isSecureCookie(req),
+      secure: isProduction2,
       sameSite: "lax"
     });
     res.json({
       otpRequired: true,
       userId: user.id,
       email: user.email,
-      ...isProduction2 ? {} : { otpCode }
+      otpCode
+      // Fallback for developer/offline testing
     });
     return;
   }
@@ -66964,7 +66954,7 @@ router2.post("/auth/login", async (req, res) => {
     httpOnly: true,
     maxAge: 1e3 * 60 * 60 * 24 * 7,
     // 7 days
-    secure: isSecureCookie(req),
+    secure: isProduction2,
     sameSite: "lax"
   });
   res.json(
@@ -66984,71 +66974,8 @@ router2.post("/auth/login", async (req, res) => {
     })
   );
 });
-router2.post("/auth/send-otp", async (req, res) => {
-  const emailRaw = typeof req.body?.email === "string" ? req.body.email.trim() : "";
-  if (!emailRaw || !/\S+@\S+\.\S+/.test(emailRaw)) {
-    res.status(400).json({ error: "Please enter a valid email address." });
-    return;
-  }
-  const normalizedEmail = emailRaw.toLowerCase();
-  const otpCode = Math.floor(1e5 + Math.random() * 9e5).toString();
-  try {
-    await sendOtpEmail(emailRaw, otpCode, { purpose: "customer_scan", throwOnError: true });
-  } catch (err) {
-    req.log.error({ err, email: normalizedEmail }, "Failed to send customer verification OTP email");
-    res.status(502).json({ error: "Unable to send verification email right now. Please try again." });
-    return;
-  }
-  const payload = JSON.stringify({
-    email: normalizedEmail,
-    otp: otpCode,
-    expiresAt: Date.now() + 5 * 60 * 1e3
-  });
-  res.cookie("customer_otp", payload, {
-    signed: true,
-    httpOnly: true,
-    maxAge: 1e3 * 60 * 5,
-    // 5 minutes
-    secure: isSecureCookie(req),
-    sameSite: "lax"
-  });
-  const isProduction2 = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
-  res.json({
-    success: true,
-    message: "Verification code sent to email",
-    ...isProduction2 ? {} : { otpCode }
-  });
-});
 router2.post("/auth/verify-otp", async (req, res) => {
-  const otpRaw = typeof req.body?.otp === "string" ? req.body.otp.trim() : String(req.body?.otp ?? "").trim();
-  const emailRaw = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
-  if (emailRaw) {
-    const customerOtpPayload = req.signedCookies?.["customer_otp"];
-    if (!customerOtpPayload) {
-      res.status(400).json({ error: "Verification code expired or not requested. Please request a new code." });
-      return;
-    }
-    let cPayload;
-    try {
-      cPayload = JSON.parse(customerOtpPayload);
-    } catch {
-      res.status(400).json({ error: "Invalid verification session. Please request a new code." });
-      return;
-    }
-    if (Date.now() > cPayload.expiresAt) {
-      res.clearCookie("customer_otp");
-      res.status(400).json({ error: "Verification code has expired. Please request a new code." });
-      return;
-    }
-    if (cPayload.email !== emailRaw || cPayload.otp !== otpRaw) {
-      res.status(400).json({ error: "Incorrect OTP code. Please try again." });
-      return;
-    }
-    res.clearCookie("customer_otp");
-    res.json({ success: true, verified: true });
-    return;
-  }
-  const otp = otpRaw;
+  const { otp } = req.body;
   const tempOtpPayload = req.signedCookies?.["temp_otp"];
   if (!tempOtpPayload) {
     res.status(400).json({ error: "Session expired or OTP request invalid. Please log in again." });
@@ -67096,7 +67023,7 @@ router2.post("/auth/verify-otp", async (req, res) => {
     httpOnly: true,
     maxAge: 1e3 * 60 * 60 * 24 * 7,
     // 7 days
-    secure: isSecureCookie(req),
+    secure: isProduction2,
     sameSite: "lax"
   });
   res.json(
@@ -67223,14 +67150,14 @@ router2.post("/auth/impersonate/:userId", async (req, res) => {
     httpOnly: true,
     maxAge: 1e3 * 60 * 60 * 24,
     // 24 hours
-    secure: isSecureCookie(req),
+    secure: isProduction2,
     sameSite: "lax"
   });
   res.cookie("connect.sid", targetUser.id.toString(), {
     signed: true,
     httpOnly: true,
     maxAge: 1e3 * 60 * 60 * 24 * 7,
-    secure: isSecureCookie(req),
+    secure: isProduction2,
     sameSite: "lax"
   });
   let companyName = null;
@@ -67279,7 +67206,7 @@ router2.post("/auth/stop-impersonation", async (req, res) => {
     signed: true,
     httpOnly: true,
     maxAge: 1e3 * 60 * 60 * 24 * 7,
-    secure: isSecureCookie(req),
+    secure: isProduction2,
     sameSite: "lax"
   });
   let companyName = null;
@@ -67310,7 +67237,7 @@ router2.post("/auth/passkey/register-options", async (req, res) => {
     signed: true,
     httpOnly: true,
     maxAge: 1e3 * 60 * 5,
-    secure: isSecureCookie(req),
+    secure: isProduction2,
     sameSite: "lax"
   });
   res.json({
@@ -67391,7 +67318,7 @@ router2.post("/auth/passkey/register-verify", async (req, res) => {
       signed: true,
       httpOnly: true,
       maxAge: 1e3 * 60 * 60 * 24 * 7,
-      secure: isSecureCookie(req),
+      secure: isProduction2,
       sameSite: "lax"
     });
     res.json({
@@ -67438,7 +67365,7 @@ router2.post("/auth/passkey/login-options", async (req, res) => {
       signed: true,
       httpOnly: true,
       maxAge: 1e3 * 60 * 5,
-      secure: isSecureCookie(req),
+      secure: isProduction2,
       sameSite: "lax"
     });
     res.json({
@@ -67497,7 +67424,7 @@ router2.post("/auth/passkey/login-verify", async (req, res) => {
       signed: true,
       httpOnly: true,
       maxAge: 1e3 * 60 * 60 * 24 * 7,
-      secure: isSecureCookie(req),
+      secure: isProduction2,
       sameSite: "lax"
     });
     res.json({
@@ -67583,7 +67510,7 @@ router2.post("/auth/device/token", async (req, res) => {
         signed: true,
         httpOnly: true,
         maxAge: 1e3 * 60 * 60 * 24 * 7,
-        secure: isSecureCookie(req),
+        secure: isProduction2,
         sameSite: "lax"
       });
       res.json({

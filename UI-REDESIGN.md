@@ -2,7 +2,7 @@
 
 This file is the single place to see what the UI redesign has changed, what is still pending, and what other teams need to decide or do. **Update it with every push to `ui-redesign`.**
 
-- **Branch:** `ui-redesign`. `main` is the untouched baseline. Nothing is merged or deployed.
+- **Branch:** `ui-upgrade-07-12-2026` (Design System v3, from 2026-12-07; owner). `ui-redesign` holds the earlier v2 work (up to `eecc548`). `main` is the untouched baseline. Nothing is merged or deployed.
 - **Scope (project rule):** UI/UX only. No backend, API, database or business-logic changes, no new modules, no removal of functionality. Any exception is listed under "Scope exceptions" below with the owner's approval.
 - **Frontend:** `artifacts/traclytag` (React 19, Vite, Tailwind v4, shadcn/Radix).
 - **Locked design reference:** https://claude.ai/artifact/WK4VEPRt2yF2z2L6BtW651
@@ -22,24 +22,26 @@ This file is the single place to see what the UI redesign has changed, what is s
 | App Shell: Sidebar | ✅ [preview](https://claude.ai/artifact/AMKgjHVEGWnZwy6wTXHbLy) | ✅ | ✅ `f62f1af` → replaced by frame v2 | ⏳ not yet |
 | **App frame v2** (light sidebar + workspace + user block, floating white sheet, top header removed on desktop) | ✅ [preview](https://claude.ai/artifact/JquT3c46TdQAtCZXPF7PHw) | ✅ | ✅ `a493ae2` | ⏳ not yet |
 | **Products list** | ✅ [preview](https://claude.ai/artifact/JquT3c46TdQAtCZXPF7PHw) | ✅ | ✅ `77a4be6` | ⏳ not yet |
-| **Add / Edit Product** | ✅ [preview](https://claude.ai/artifact/JJ6EEGJWoMUh791RJ5PAXp) | ✅ | ✅ `a2649d7` | ⏳ not yet |
-| **Batches list** | ✅ [preview](https://claude.ai/artifact/8pwUrs1YrV1kAoV9nZUuYR) | ✅ | ✅ `c993ada` | ⏳ not yet |
-| **Add Batch** (no edit: batches are never edited) | ✅ (same preview) | ✅ | ✅ `f05ae86` | ⏳ not yet |
-| **Generate Codes list + View codes popup** | ✅ [preview](https://claude.ai/artifact/7h3xPTM28GMSgT71jKTtxz) | ✅ | ✅ `7089d69` | ⏳ not yet |
-| **Generate Codes form** | ✅ (same preview) | ✅ | ✅ `ec86f64` | ⏳ not yet |
-| **Mapping Code** (monitoring only) | ✅ [preview](https://claude.ai/artifact/GYHiQYUZqayCTZDRqp7YNf) | ✅ (browser-checked preview) | ✅ `153d495` | ⏳ not yet |
-| **Customer Scan Log** | ✅ [preview](https://claude.ai/artifact/513mM1T9gAaA9tgfD2fz4p) | ✅ (browser-checked preview) | ✅ `c6aeff9` | ⏳ not yet |
+| **Design System v3: shell + Products list** (centred 1360px container, sidebar groups, KPI cards, v3 table) | ✅ `design-previews/products-shell-v3.html` (1440 + 2560) | ✅ owner, 2026-12-07 (KPI cards, sidebar groups, eyebrow, subtitle, sentence-case sidebar, real category names) | ✅ `afbad49` | ⏳ not yet (typecheck only; browser check batched at the end, owner) |
+| **Design v4 "premium": shared styles + Products list** (light hero, icon KPI cards, roomier table, 1024–2560 sizes) | ✅ `design-previews/products-premium-v4.html` (light hero + screen switcher) | ✅ owner, 2026-12-07 (navy hero rejected → light; category stays a dropdown) | ✅ `b1fbb51` | ⏳ not yet (typecheck only) |
+| **Add / Edit Product** | ✅ [preview](https://claude.ai/artifact/JJ6EEGJWoMUh791RJ5PAXp); v3 look from `design-previews/products-shell-v3.html` | ✅ (v3: owner working mode, 2026-12-07, no per-page preview) | ✅ `a2649d7` → v3 `1e61c0e` | ⏳ not yet (typecheck only; browser check batched at the end) |
+| **Batches list** | ✅ [preview](https://claude.ai/artifact/8pwUrs1YrV1kAoV9nZUuYR); v3 look | ✅ (v3: owner working mode, 2026-12-07) | ✅ `c993ada` → v3 `99babe6` | ⏳ not yet (typecheck only) |
+| **Add Batch** (no edit: batches are never edited) | ✅ (same preview); v3 look | ✅ (v3: owner working mode, 2026-12-07) | ✅ `f05ae86` → v3 `99babe6` | ⏳ not yet (typecheck only) |
+| **Generate Codes list + View codes popup** | ✅ [preview](https://claude.ai/artifact/7h3xPTM28GMSgT71jKTtxz); v3 look | ✅ (v3: owner working mode, 2026-12-07) | ✅ `7089d69` → v3 `2967bdb` | ⏳ not yet (typecheck only) |
+| **Generate Codes form** | ✅ (same preview); v3 look | ✅ (v3: owner working mode, 2026-12-07) | ✅ `ec86f64` → v3 `2967bdb` | ⏳ not yet (typecheck only) |
+| **Mapping Code** (monitoring only) | ✅ [preview](https://claude.ai/artifact/GYHiQYUZqayCTZDRqp7YNf); v3 look | ✅ (browser-checked preview; v3: owner working mode, 2026-12-07) | ✅ `153d495` → v3 `8367f2e` | ⏳ not yet (typecheck only) |
+| **Customer Scan Log** | ✅ [preview](https://claude.ai/artifact/513mM1T9gAaA9tgfD2fz4p) | ✅ (browser-checked preview) | ✅ `c6aeff9` → v4 `113a2fc` + v4 history drawer (2026-12-09) | ⏳ page: typecheck only; drawer: mock-data screenshots at 1366×768 (4 and 12 scans) |
 | **Customer Verify page** (public, mobile only, `/code/:serial`, white-label, English/हिंदी) | ✅ [preview](https://claude.ai/artifact/1DsCe98TGe2avxc73dWopw) + PDF | ✅ | ✅ `e8cfbfa` | ⏳ not yet |
 | **Production Summary** (shipper only) | ✅ [preview](https://claude.ai/artifact/L1jqh75gbSgdfghjsFbqZ9) | ✅ design approved; **code waits for aggregation data** (§4) | ❌ | – |
-| **Reports** (3 real reports in one page; fake page and fake header hidden) | ✅ [preview](https://claude.ai/artifact/7if49C47pJivEYpU2BJoxQ) | ✅ (option A) | ✅ `b694319` | ⏳ not yet |
-| **Companies** (list + Add / Edit / "My company" for Admin, DNS popup) | ✅ [preview](https://claude.ai/artifact/PeSN34T4tPWSyHsDAfTHd4) + `design-previews/companies-v2.html` | ✅ design approved; **code not started** (owner: plan first) | ❌ | – |
-| **Marketed By** (list + Add / Edit popup) | ✅ [preview](https://claude.ai/artifact/5dasYrdzVqkVZeuCXPqxVq) + `design-previews/marketed-by-v2.html` | ✅ self-reviewed in a headless browser (owner asked); code not started | ❌ | – |
-| **Users, Locations, Settings, System, Support** (one preview) | ✅ [preview](https://claude.ai/artifact/4hPN437in8pbWK9XzgcDSc) + `design-previews/admin-pages-v2.html` | ⏳ owner review; self-reviewed in headless Chrome; code not started | ❌ | – |
-| **Profile** (`/profile`) | ✅ same preview + `design-previews/admin-pages-v2.html` | ✅ (owner: "code it as per the preview") | ✅ `20e00cb` | ⏳ not yet (headless screenshot with mock data only) |
-| **Settings** (`/settings`) | ✅ same preview + `design-previews/admin-pages-v2.html` | ✅ (owner, 2026-11-29: code it as per the preview; save errors and Super-Master-only access stay as they are) | ✅ `ded4fde` | ⏳ not yet (typecheck only) |
+| **Reports** (3 real reports in one page; fake page and fake header hidden) | ✅ [preview](https://claude.ai/artifact/7if49C47pJivEYpU2BJoxQ) | ✅ (option A) | ✅ `b694319` → v4 `1d4825b` | ⏳ not yet (v4: typecheck only) |
+| **Companies** (list + Add / Edit / "My company" for Admin, DNS popup) | ✅ [preview](https://claude.ai/artifact/PeSN34T4tPWSyHsDAfTHd4) + `design-previews/companies-v2.html` | ✅ design approved | ✅ v4 `e28dfa6` | ⏳ mock-data screenshots only |
+| **Marketed By** (list + Add / Edit popup) | ✅ [preview](https://claude.ai/artifact/5dasYrdzVqkVZeuCXPqxVq) + `design-previews/marketed-by-v2.html` | ✅ self-reviewed in a headless browser (owner asked); v4 owner working mode 2026-12-08 | ✅ v4 (this commit) | ⏳ not yet (typecheck + mock-data screenshots as Super Master and Admin) |
+| **Users ✅ v4 `2b277ee`, Locations ✅ v4 `f9719ad`, Support ✅ v4 `46629f5` (mock-data screenshots only).** Settings, System done. (one preview) | ✅ [preview](https://claude.ai/artifact/4hPN437in8pbWK9XzgcDSc) + `design-previews/admin-pages-v2.html` | ⏳ owner review; self-reviewed in headless Chrome; code not started | ❌ | – |
+| **Profile** (`/profile`) | ✅ same preview + `design-previews/admin-pages-v2.html` | ✅ (owner: "code it as per the preview") | ✅ `20e00cb` → `.f3` `44edbeb` | ⏳ not yet (headless screenshot with mock data only) |
+| **Settings** (`/settings`) | ✅ same preview + `design-previews/admin-pages-v2.html` | ✅ (owner, 2026-11-29: code it as per the preview; save errors and Super-Master-only access stay as they are) | ✅ `ded4fde` → `.f3` `c103c0b` | ⏳ not yet (typecheck only) |
 | **Reports v2** (meaningful reports, new functionality) | – | ✅ owner approved the direction; plan in §4 | ❌ | – |
 | "Feature Locked" popup | ✅ (shell preview) | ⏸ not yet decided | ❌ | – |
-| Dashboard | ✅ [preview](https://claude.ai/artifact/Tsg2ZJPmouJJ21zPy2rTfD) | 🔄 design agreed; **code deferred to the end** (owner) | ❌ | – |
+| Dashboard | ✅ [preview](https://claude.ai/artifact/Tsg2ZJPmouJJ21zPy2rTfD) | ✅ owner 2026-12-08: **this branch shows only a "Coming soon" page**; the full dashboard is built on branch `dashboard-ui-07-12-2026` (see `DASHBOARD-README.md` there for the frontend and backend API list) | ✅ Coming soon page (`pages/dashboard-coming-soon.tsx`); full page on the other branch | ✅ mock-data screenshot at 1366×768 |
 | App Shell: Impersonation banner | ✅ (same preview) | ⏸ **on hold** (owner) | ❌ | – |
 | Dashboard and all inner screens | – | – | – | – |
 
@@ -120,6 +122,71 @@ Behaviour kept as before: password login, OTP, passkey, device flow, forgot pass
 - Hidden (commented out, not deleted): the `v2.4` version tag.
 - Old `sidebar-redesign.css` (from `f62f1af`) deleted; its rules are replaced by `ari-v2.css`.
 - Impersonation banner: unchanged (on hold).
+
+### Design System v3: shell + Products list (`afbad49`)
+Owner rated the live v2 pages 4/10 (wide screens: content stuck left, no hierarchy, mixed sort arrows, button glow, sheet smudge). Handoff: `CLAUDE-CODE-HANDOFF.md` (owner's Downloads); preview `design-previews/products-shell-v3.html`.
+- **Shell (all v2 pages, `ari-v2.css` v3 block + `AppLayout.tsx`):**
+  - Canvas `#EEF2F8`, sheet radius 18 / 12px gap / soft shadow. Page header, body and footer keep full width (so the sticky header still covers the sheet) but their content sits in a centred **1360px** column (padding `max(40px, (100% - 1360px)/2 + 40px)`).
+  - Sheet glow hidden (CSS commented out). Primary button flat (no shadow). Sort arrow always right of the label (the right-aligned columns had it on the left).
+  - Sidebar: same items and the same role / module / plan rules, now in groups — Dashboard · **Master data** (Products, Companies, Marketed by, Users, Locations) · **Production** (Batches, Generate codes, Mapping code, Customer scan, Summary, Reports) · **Account** (Profile, Settings, System, Support). Labels in sentence case ("Marketed by", "Generate codes", "Mapping code", "Customer scan"). Company card kept (restyled). User block shows "Admin · Company". Mobile menu unchanged (labels follow).
+  - JetBrains Mono added to the Google Fonts link in `index.html` (SKU / GTIN; it was not loaded before).
+  - Not done yet: the other pages keep their breadcrumbs and old table style until each is re-skinned (order in `CLAUDE.md`).
+- **Products list (`products.tsx`):** "Master data" eyebrow instead of the breadcrumb (breadcrumb commented out); subtitle "Every product you print codes for, with its GTIN, MRP and packing."; 4 KPI cards from the loaded list (Products — "All companies" for masters / "In your company"; With GTIN; Marketed by; Categories with the first 3 real category names); search 380px; **Category and Marketed By filters now use the shared SelectMenu / ComboBox (they were native `<select>`)**, same values; table in one rounded box with fixed widths 44/24/13/14/5 %, initials tile when there is no logo, SKU / GTIN in mono, MRP bold, edit icon → hover chevron (same action); pagination under the box.
+- Same API, filters, sorting, pagination, row click, empty states, export (with count) and column labels.
+- **Owner to decide:** the design shows the product GST **rate** ("12% GST", field `gstRate`); the column has always shown the **company GSTIN** (or the GTIN). The code keeps the GSTIN (data binding unchanged) and shows the GTIN under it.
+
+### Design System v3: Add / Edit Product (`1e61c0e`)
+- **Opt-in v3 form styles:** new `.ari-pg.f3` block at the end of `ari-v2.css`, set on the form root. Section cards radius 14, soft number tiles (`#EEF2F8`), white inputs with v3 borders and `#646E84` placeholders, wider rail (300px; 256px at ≤1400px), sentence-case rail titles ("QR codes needed", "Editable fields") and locked-details group titles. Forms not re-skinned yet (Add batch, Generate codes) keep the v2 look; they add `f3` when their turn comes.
+- **Header:** "Add product" / "Edit product" (was "Add/Edit Product Master Data"), shorter subtitles, sentence-case buttons ("Save product", "Update product", "Back to products"). Breadcrumb kept (it is the way back to Products, with the same unsaved-changes check); its dead "Master Data" link (`href="#"`) is plain text now (old markup commented out).
+- **Native `<select>` removed (4):** Company and Marketed by → shared ComboBox (searchable); Packaging type and the weight unit → shared SelectMenu (the unit stays inside the weight field). Same values, defaults ("Piece", "g") and onChange. Marketed by still shows the current value when it is not in the list; duplicate names in the list now show once.
+- **Unchanged:** API calls, fields, zod validation, section saves and confirmations, edit locks, uploads, QR calculator, routes.
+- **QC fix:** Edit → Locked details shows MRP in Indian format (₹ 1,00,000.00); it was `toFixed(2)` without grouping.
+- **Left as is (behaviour):** section-save toasts say e.g. "Product Identification saved successfully" (Title Case) because the same name is the key the save logic uses; changing it needs a separate label map.
+- **Decision taken without the owner (changes no data):** breadcrumb kept on this sub-page instead of the v3 eyebrow (the Products list uses the eyebrow because it is a top-level page).
+
+### Design v4 "premium": shared styles + Products (`b1fbb51`)
+Owner asked for a more premium look (v3 felt too subtle). Preview `design-previews/products-premium-v4.html`: first draft had a navy hero band, owner said it hurts the eyes → light hero. Must work from mini laptops (1024) to large Retina screens (e.g. iMac 4.5K = 2240–2560 CSS px wide) and look the same for every role. Category filter stays a dropdown (owner).
+- **Shared (`ari-v2.css`, opt-in `.ari-pg.v4`):** light hero card (`.hero`) for eyebrow, title, subtitle, actions and KPI cards; KPI cards white with a teal icon tile (`.ki`) and optional share bar (`.kbar`); table rows 72px, 44px tiles in 3 palette tones, meta line, GS1 / No GTIN chips, category chip, two-line packing; illustration slot for empty states. Sizes: ≤1300px tighter; 768–1120px 4 compact KPI cards in one row (was 2 + 2 until the browser check), wrapping toolbar, 24px side padding, table scrolls sideways only if needed; wide screens keep the centred 1360px column.
+- **Products:** hero with Export XLSX (moved from the toolbar, same handler and count) and Add product; the same 4 KPIs with icons (With GTIN shows its share of products). Table columns Product (tile + SKU · Marketed by), GTIN · GST, **Category** (shown, not sortable; same value the filter uses: packaging type or unit), MRP, Packing ("10 QR / shipper", "120 per pallet"). Column labels changed from "Name · SKU", "GST / GTIN", "Pack (L1/Shipper)" (approved preview). Same sort keys, filters, pagination, row click. Empty state with a small illustration; "No products match your filters"; "Clear all filters".
+- **Sidebar on mini laptops (`99b3bfa`):** at 768–1120px wide the sidebar starts icons-only. The saved collapse preference is not changed; the expand button / symbol opens it for the current visit (resets when the window crosses the breakpoint). Wider screens behave as before.
+- **Moved to v4:** Batches list (`d8f7342`), Generate codes list (`5f3448f`), Mapping code (`98997a3`): light hero with title + actions + the same KPI cards (icons added; Batches shows the Activated share, Mapping the overall mapped share as a bar), Export moved from the toolbar into the hero (same handler and count; old markup commented out), v4 table rows. Data, filters, popups and conditions unchanged.
+- **Forms stay on the v3 card look (`.f3`), no hero** (decision taken without the owner, changes no data): Add / Edit Product, Add batch and Generate codes form have a sticky header; a tall hero card would take about half of a 768px-high laptop screen. Their card style already matches v4.
+- **Customer scan log (`113a2fc`):** hero with eyebrow "Production", title "Customer scan log" (was "Customer Scan Log"), Show numbers and Export all scans (same handlers). The same 4 clickable status cards (same numbers, same click-to-filter, same "only when scans" condition) move into the hero and get the KPI card size (new CSS only under `.v4 .hero .kcs/.kc`, used by this page only); compact, no icons, at 768–1120px. Breadcrumb commented out. "Export filtered" stays in the toolbar (it follows the filters). Toolbar, top cities, table, pager and the history drawer unchanged.
+- **Customer scan history drawer v4 (2026-12-09):** still a drawer (§3 exception 14 allows it). New look only, scoped to `.cs-drw.drw4` in `ari-v2.css`: light header band with eyebrow "Customer scan", 20px title, QR suffix in a mono chip + product name; 3 small KPI cards (Scans with the same Repeated / Suspicious / First scan chip, Customers, Cities — the same `distinct()` counts the multi-city note already used; Cities turns red when 2+); "Showing the N saved of M scans" as a small line only when some scans are not saved; timeline cards with 14px radius, a divider between time and customer line, ringed status dots. Fixes: the drawer had 24px of page padding from `.ari-pg` (header was not edge to edge) → 0; the shadcn close button was a small icon with a blue focus ring cut off at the corner → 34px light square, teal ring only for keyboard focus. Same data, same masking / Show numbers, same labels ("Repeated scan" / "First scan"); old header + strip kept commented out. Decision taken without the owner (changes no data): Customers / Cities cards added because the numbers were already worked out for the note.
+- **Reports (`1d4825b`):** hero with eyebrow "Production", title, the same 3 report tabs (same routes) and the same 4 totals per tab as v4 KPI cards with icons (same values, same "only when rows" condition; "users / devices" moves from inside the number to the card note; Mapped shown in green like Mapping code). Breadcrumb commented out. Toolbar, table, pager and exports unchanged.
+- **Profile (`44edbeb`) and Settings (`c103c0b`):** same rule as the other forms: sticky header, v3 card look (`.f3`), no hero (decision taken without the owner, changes no data). Same fields, validation, saves and Super-Master-only access.
+- With this, every page that was already redesigned is on v4 / `.f3`. Not redesigned yet: Dashboard (last; its date filter needs backend `from`/`to`). Marketed By, System, Users, Locations, Companies and Support are done.
+- **Smaller text (owner, 2026-12-08: "everything looks too big"; all v4 pages, `ari-v2.css` only):** page heading 32 → 26px (24px at ≤1300px, 22px at 768–1120px; the sticky form headers 28 → 24px), subtitle 14.5 → 13.5px, eyebrow 12px, KPI / status-card numbers 30 → 24px (22 / 20px on smaller screens), hero padding 28 / 30 → 22 / 26px, KPI padding 18 / 20 → 14 / 18px, hero buttons 42 → 40px, table text 13px with 13.5px names, rows 72 → 64px, tiles 44 → 40px. More rows fit on a 1366×768 screen. No markup or behaviour changed.
+- **v4 QC by role (owner asked, code review; `39a9ab8`):** all v4 pages use only `ProtectedRoute` (login), no role guard; which pages a role sees comes from the sidebar's role / module / plan rules, which v4 did not change. Inside the pages the only role difference is on Products: Super Master / Master see "All companies" and each product's own company GSTIN, Admin / Manager / Operator see "In your company" and their company GSTIN. Hero, KPI cards, table and the 1024–2560 sizes are the same for every role. Plan-locked items (e.g. Batches / Mapping on the free plan) still open "Feature Locked". One fix: the empty-state illustration is now a centred block (no gap under it). Handlers on all four pages checked: only the Export buttons moved (same handler and count).
+- **Browser check done (owner asked, 2026-12-07; fixes `16831cf`):** Super Master at 1366 (Products, Batches, Generate codes, Mapping), 1024 and 2560 (Products, Mapping); Admin at 1366 (Products, Batches); Manager at 1366 (Products, Generate codes). Same design for every role; sidebar shows each role's own items (Admin: no System; Manager: no Companies / Users); Products note "All companies" vs "In your company" as expected. Fixes: at 768–1120px the KPI cards are now one compact row (2 + 2 made the hero too tall on 700px-high screens); hero subtitle up to 72ch. At 1024 the sidebar is icons-only and the table fits. Not browser-checked: Master login, the forms (Add / Edit Product, Add batch, Generate form).
+
+### Design System v3: Mapping Code (`8367f2e`)
+- "Production" eyebrow instead of the breadcrumb (commented out); title "Mapping code" (was "Mapping Code"). Updated time + Refresh unchanged.
+- The same 4 totals now sit in the v3 KPI cards with short notes ("Filtered list" / "All code runs", "Into shippers and pallets", "Not mapped yet", progress bar). Same values; still shown only when there are rows, as before.
+- v3 search; sentence case "All products", "All batches", "Reset filters"; empty search text "No batches match your filters" (was "No active batch serialization data found matching criteria.").
+- **Table:** one rounded box. With 7–8 columns, fixed widths do not fit at 1366, so this table sizes columns by content (`.tbl3.mp`): text cells may wrap (product, batch, generated), numbers / progress / View status stay on one line, progress bar 64px. Pagination under the box, count in Indian format.
+- **Unchanged:** status chips, Group by product / All batches, View status popup, Export CSV, refresh, the hidden admin Map wizard (its native selects are never shown).
+
+### Design System v3 QC pass (`99b72b3`)
+Owner sent a screenshot of the Add batch calendar (empty white strip on the right, struck-through future dates) and asked for a line-by-line QC of every v3 page. Found and fixed:
+- **Date picker (all pages):** the popup was stretched to the field width by `.ff .pkr .pkm{min-width:100%}`; it now hugs the calendar. Disabled days are grey only (no strike-through). Same date rules.
+- **Pagination (Products, Batches):** one button per page could overflow at 1366 with many pages; now "1 … 4 5 6 … 40" like Generate codes.
+- **Generate codes table:** batch cell may wrap so the Run / Expired tags are never cut off; actions column 12 %.
+- **Add / Edit Product:** weight-unit menu at least 190px wide.
+- **Products:** filter texts in sentence case ("Marketed by", "All marketed entities"); hover title on long product names. XLSX export column names unchanged (data).
+- **Checked, no change needed:** sidebar groups contain all 16 menu items (no role loses an item); no native `<select>` on any v3 page; header height at 1366×768 does not cover the sticky rail; no API / route / permission changes in any v3 diff.
+- **Limit of a code-only QC:** layout bugs like the calendar one only show in a real browser. The batched browser check at the end is still needed.
+
+### Design System v3: Generate Codes list + form (`2967bdb`)
+- **List:** "Production" eyebrow instead of the breadcrumb (commented out); title "Generate codes" (was "Generate Product Codes"), subtitle "Every QR code run, by product and batch. View or download the codes of any run."; **4 KPI cards** from the runs already loaded: Code runs, QR codes (sum of all runs), Batches and Products with generated codes. They show all runs, not the current filters (the filters work on the client only). v3 search, table in one rounded box (widths 33/26/13/17/11 %), pagination under the box. Sentence case: "All products", "All batches", "Reset filters"; empty search text "No code runs match your filters".
+- **Form:** v3 form styles (`.f3`); title "Generate codes", subtitle "Create QR codes for one batch of a product." (old texts commented out).
+- **Unchanged:** View codes popup, per-run CSV download, filters, sort, Export CSV, the 1,00,000 limit, hidden Packaging Level, API calls and routes.
+
+### Design System v3: Batches list + Add Batch (`99babe6`)
+- **Batches list:** "Production" eyebrow instead of the breadcrumb (commented out); title "Batches" (was "Batch Management"), subtitle "Every production lot, with its manufacturing and expiry dates."; **4 KPI cards** from the batches already loaded: Batches, Activated, Expired, Products (with at least one batch). They follow the product filter, because the list itself is loaded per product. v3 search (380px), table in one rounded box (fixed widths 18/25/13/13/12/19 %), hover titles on long batch numbers and product names, pagination under the box, count in Indian format. Sentence case: "All products", "Clear all filters".
+- **Add Batch:** v3 form styles (`.f3`); "Add batch" / "Edit batch" (was "Add New Batch" / "Edit Batch Lot"), plain subtitle, "Save batch", "Back to batches". The "Compliance note" (GS1 auditing / Level 2 aggregation wording) now states the real rule: "Check before you save. A batch can't be edited or deleted after it is saved…". Old text commented out.
+- **Shared fix in the v3 form CSS:** inside `.f3` forms the teal focus border and the green "valid batch no." border were overridden; both restored (this also fixes Add / Edit Product from `1e61c0e`).
+- **Unchanged:** API calls, fields, validation, date rules, product / date filters, sorting, export columns, routes. Batches still cannot be edited or deleted.
 
 ### Commit `77a4be6`: Products list (`pages/products.tsx`)
 - New page header (breadcrumb, title, "Add product"), toolbar (search, category, Filters popover, Export XLSX), active-filter chips, flush table, empty/loading states.
@@ -252,7 +319,7 @@ Behaviour kept as before: password login, OTP, passkey, device flow, forgot pass
 - **Owner exception:** the sidebar "Reports" now opens real reports instead of the sample page; client-side search, sorting and paging.
 - **Not meaningful enough yet** (owner): these three mostly repeat Mapping Code and Generate Codes. The real value is planned as **Reports v2** (§4).
 
-### Companies (`pages/companies.tsx`, `pages/new-company.tsx`): design approved, code not started
+### Companies (`pages/companies.tsx`, `pages/new-company.tsx`): coded in v4 (see "Locations, Companies, Support" above); the plan below is kept for reference
 - **Status (owner, 2026-11-28):** the code was **not** changed. A rewrite was started and then reverted on the owner's request; the plan below is what will be done later, inside the existing files (classes and layout only, same fields, same API).
 - **Found in today's code:**
   - List: Filter and Download buttons do nothing; every row shows a green "Live" badge that is not read from any data.
@@ -274,7 +341,7 @@ Behaviour kept as before: password login, OTP, passkey, device flow, forgot pass
   - Fixes in presentation logic: section Save checks only that section's fields; "Unsaved changes" mark works.
 - **Planned DNS popup:** one **CNAME** row (host = first part of the domain, points to the admin's own hostname) with Copy; the A-record option commented out; note that DNS can take 24–48 h and SSL must be issued before the green "official website" strip shows.
 
-### Marketed By (`pages/marketed-by.tsx`): design ready, code not started
+### Marketed By (`pages/marketed-by.tsx`): coded in v4 (2026-12-08)
 - **What it is (owner):** the product is made by one company (manufacturer) and sold by another (e.g. Mfg: Gopal, Marketed by: TATA). The only use of this page is the list of marketed by names; the same list fills **Add Product › Marketed by**. Showing the marketed by address / GSTIN on the customer verify page is **not needed** (owner); the verify page already shows the name.
 - **Checked in code:** the page and Add Product both call `GET /api/marketed-by`, so the dropdown link works today. The product saves the marketed by **name as text** (`products.marketed_by`), not an ID.
 - **Found:**
@@ -283,6 +350,9 @@ Behaviour kept as before: password login, OTP, passkey, device flow, forgot pass
   - The list header shows a static "Active" badge (no data behind it).
   - API `/marketed-by` has no `requireModule("companies")` check; the page is hidden from users without that module only in the UI.
   - No duplicate-name check: the same name can be added twice for one company.
+- **Owner change, 2026-12-08:** (1) the 4 KPI cards are **not wanted** on this page: hidden (commented out in `marketed-by.tsx`, not deleted). (2) The Add / Edit **popup became its own page** `pages/new-marketed-by.tsx` (routes `/marketed-by/new` and `/marketed-by/:id/edit`, frontend only; scope exception in §3). Everything else stays as coded below; Delete stays a popup.
+- **New page:** sticky header with breadcrumb (Master data › Marketed by › name), `.f3` form look like Add / Edit Product, 4 numbered sections (Brand, Tax IDs, Licences, Contact), a side card "Where it is used" (edit: how many products use the name, from the products list). Same POST / PUT, payload, required name, uppercase GSTIN / PAN / CIN, default company (masters: first company; others: own, read-only). Edit loads the entry from the same `GET /api/marketed-by` list; a name that does not exist shows "not found". After saving it goes back to the list.
+- **In code (v4):** v4 hero (eyebrow "Master data", "Marketed by", Export CSV + Add marketed by), ~~the 4 KPI cards~~, All / Used / Not used chips, search (name, GSTIN, email, company), Company filter (masters, shared ComboBox instead of the native Select), Reset, v4 table with sortable Marketed by / Company / GSTIN / Products, Licence column, 10 rows per page with count, two empty states. Add / Edit stays a popup (same fields, same POST / PUT, same required name and native email check, uppercase GSTIN / PAN / CIN) in 4 numbered sections; Admin sees the company read-only. Delete popup (same DELETE) says how many products use the name. "Products" count is worked out in the browser from `GET /api/products` (same call as Add Product, matched by company + name text). Export CSV is built in the browser from the filtered list (formula-safe). The static "Active" badge is gone. Route added to `isV2Page`. Not done: inline "Enter the marketed by name" error (the native required check stays so validation is unchanged); Master-only "show names of the selected company in Add Product" and the rename / delete data fixes stay in §4.
 - **Planned design (preview):**
   - Header: "Marketed By" with one line explaining the use and that names appear in Add Product › Marketed by; "Add marketed by" button.
   - Summary boxes (4, like the other lists): Names, Used in products, Not used yet, Last added. Chips: All · Used · Not used.
@@ -298,6 +368,19 @@ Behaviour kept as before: password login, OTP, passkey, device flow, forgot pass
   - Name row without a PAN was not vertically centred (empty sub-line); fixed.
   - Header text cut to one line; "Drug lic." spelled out; company dropdown in the popup now full width.
   - 4 summary boxes like the other lists; popup sections numbered like the Companies form.
+
+### Locations, Companies, Support: coded in v4 (2026-12-08)
+All three: mock-data screenshots only (Super Master and Admin), typecheck passes, same API calls, same routes, same validation. Old v1 markup replaced (git history has it); things that were hidden are commented out in the code.
+- **Locations (`locations.tsx`, `new-location.tsx`):** v4 hero (eyebrow "Master data", "Locations", Export CSV + Add location), 4 KPI cards (Locations, Factories, Warehouses, With GLN), chips by type + With GLN, search, Company filter (masters, shared ComboBox), sortable table with count + pagination, Delete popup. Add / Edit is the `.f3` page (3 sections: Basic details, Contact, Address; side card with the read-only company GSTIN); Edit keeps the per-section Save with the same confirmations. **Hidden because nothing is saved for them (no DB column):** contact person, email, country, ZIP, licence number and the "Map location" placeholder (state kept in the code, inputs commented out). Type and Company use SelectMenu / ComboBox instead of the native Select.
+- **Companies (`companies.tsx`, `new-company.tsx`):** v4 hero, 4 KPI cards (Companies, With GSTIN, With GS1 prefix, With verify domain), chips All / Setup complete / Needs setup, search, sortable table (Company, GSTIN + GCP, Setup checks GST / GS1 / URL, Verify domain, Created), pagination. "Add company" only for Master / Super Master and Delete only for Super Master, exactly as the API already allows (owner 2026-11-28). Admin sees "My company" (a list with their one company, Edit only). DNS popup is one **CNAME** row with Copy; the apex A record `76.76.21.21` is commented out. Delete popup says all company data goes with it. The form has 5 numbered sections, a "Ready to generate codes" checklist (GSTIN, GS1 prefix, verify domain; missing items do not block saving) and per-section Save in Edit; the "Forensic Reliability" card is commented out. **Not done from the plan:** the warning when the address looks like a website (needs sign-up data we cannot check); the live "Customers will open https://verify…" line (the https:// prefix is shown instead).
+- **Support (`support.tsx`):** v4 hero; Super Master switches between **System console** and **Company portal** (company picker is the shared ComboBox); other roles see the company portal. Company portal tabs: Overview, 1. Custom domain, 2. Website widget, 3. API key. Same calls (`my-company` GET / PUT, `regenerate-api-key`, `send-test-email`). Regenerate / Generate uses a popup instead of the browser `confirm()`. **Commented out:** the made-up statuses ("ONLINE", "Wildcard TLS certificate verified active", "DNS validation server running at 142.250.190.46", "Production Node 04"), the dead "Open API Docs" link, and — **owner to confirm** — the "API Authorization Token" in the company portal (it is a login shortcut, see §3a; it is still shown to Super Master / Master in the System console with a warning). Honest notes added: the widget counts every check as a "WidgetScan" customer scan; the server does not check the API key today. Code blocks are light (no dark mode). DNS target is still `domains.tracelytag.com` (owner to pick one hostname for Companies and Support); support email still `support@tracelytag.com`.
+
+### Users (`pages/users.tsx`, `pages/new-user.tsx`): coded in v4 (2026-12-08)
+- **List:** v4 hero (eyebrow "Master data", "Users", Export CSV + Add user), 4 KPI cards (Users, Active, Inactive, Admins; counted from the loaded list), chips by role, search (name, email, phone), Company filter for masters (shared ComboBox), Reset, sortable columns, count + pagination. Same `GET` list calls as before.
+- **Edit** stays a popup (3 sections: Account, Role and company, Access), same PUT payload; a blank new password keeps the old one. **Delete** is a light popup that suggests turning "Can sign in" off instead. "Login as" keeps the same call and rules.
+- **Add user** is the `.f3` page `new-user.tsx` (same route, same zod rules, same POST); role options depend on your role, company is a ComboBox for masters and read-only for others. The old "Identity Controls" card is commented out.
+- **Decisions for the owner (no data/behaviour change):** (1) "Add user" button now shows for Admin as well as masters, because the API already allows it (Manager and Operator do not see it, and see the access-denied empty state on the Add page). (2) The "Can sign in" switch is disabled on your own account. (3) Edit could become its own page like Marketed by; tell me if you want that.
+- **Checked:** typecheck, mock-data screenshots as Super Master and Admin (list, edit, delete, add). Not tested with the real DB.
 
 ### Users, Locations, Profile, Settings, System, Support: design ready, code not started
 One preview for all six pages ([preview](https://claude.ai/artifact/4hPN437in8pbWK9XzgcDSc), `design-previews/admin-pages-v2.html`).
@@ -381,7 +464,8 @@ One preview for all six pages ([preview](https://claude.ai/artifact/4hPN437in8pb
 - Found:
   - 🔴 **`GET /api/system/info` sends the whole `process.env` to the browser:** database URL, session secret, SMTP password. Together with the Bearer-token hole (§3a) anyone can read them.
   - Reset Database is available in production.
-- Plan:
+- **In code (v4, 2026-12-08):** hero (eyebrow "Super Master", "System", Refresh), the 4 KPI cards (Runtime, Uptime, Memory in use, RSS memory), a working-directory strip, search + "Show all values", environment table (Key / Value, **values hidden as dots until the eye icon or "Show all values"**, copy always copies the real value), danger-zone card with Reset database, and the **reset popup in the light dialog** (type "reset database"; the seed JSON editor stays as an optional link). Same GET `/api/system/info`, same POST `/api/system/reset-database`, same Super-Master-only redirect, same logout after reset. `/system` added to `isV2Page`. Masking is display only; the API still sends the real values (§4).
+- Plan (as designed):
   - Summary boxes (runtime, uptime, heap, RSS); working directory.
   - Environment table with **values hidden until "Show"**, plus copy and search.
   - Danger zone card. The reset popup moves to the standard dialog (it was dark): type "reset database" to confirm; the seed JSON editor is optional.
@@ -446,6 +530,8 @@ These go beyond a pure UI change and were explicitly approved.
 10. **Generate Codes (owner decisions, 2026-11-23):** Product + SKU in one field; Packaging Level hidden (level stays `unit`); quantity limit 1,00,000 in the form; per-run CSV download has no 5,000 cap; Run tags + newest first; GS1 Standards card and stock photo hidden.
 11. **Mapping Code is monitoring only** (owner): admin Map wizard hidden; status popup opened by "View status"; status chips, group by product, refresh.
 12. **Customer Scan export (owner, 2026-11-23):** new "Export all scans" + "Export filtered" CSV buttons. Frontend only, uses data the page already loads. Also: Repeated / Suspicious / Multiple cities labels, masked mobile numbers, Top cities instead of the fake map.
+13. **Marketed by: Add / Edit as a page (owner, 2026-12-08):** the Add / Edit popup became the page `pages/new-marketed-by.tsx` with two new frontend routes, `/marketed-by/new` and `/marketed-by/:id/edit`. Same fields, same API calls (POST / PUT); no backend change.
+14. **No popups for Edit / forms (owner, 2026-12-08, standing rule):** anything that is an Edit or a form must be a page, not a popup or a drawer. Done so far: Marketed by (13), **Users Edit** → new route `/users/:id/edit` (`pages/edit-user.tsx`), **Companies DNS popup** → folded into section 5 of the Edit company page (the globe icon on the list opens that page), **System reset database** → new route `/system/reset` (`pages/system-reset.tsx`). All frontend only: same fields, same API calls, same checks, same messages; the old popup code is kept commented out. Stay as popups: small Delete / Regenerate confirms (AlertDialog), read-only viewers (View codes, batch detail, report detail) and the Customer scan history drawer. The Generate Codes popup and the Mapping Code wizard were already unreachable (Generate is the page `/production/codes/new`; the wizard is hidden, exception 11), so nothing to convert there.
 
 ---
 
@@ -479,10 +565,48 @@ These go beyond a pure UI change and were explicitly approved.
 
 Rules: a role that cannot use a module does not see it; a plan that does not include it shows it **locked** with an upgrade link (as today). Hiding a button is never the only protection — the API must refuse too.
 
+**Checked against the code (2026-12-08): what the API and sidebar really do**
+
+| Page / action | Super Master | Master | Admin | Manager | Operator |
+|---|---|---|---|---|---|
+| Dashboard, Products, Batches, Generate codes, Customer scan, Summary, Reports, Locations | ✅ always | ✅ always | 🔧 ticked | 🔧 ticked | 🔧 ticked |
+| Mapping code | ✅* | ✅* | 🔧* | 🔧* | 🔧* |
+| Companies | add / edit / delete | add / edit | edit own company only | ❌ | ❌ |
+| Marketed by (sidebar) | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Users | ✅ | ✅ | ✅ own company | ❌ | ❌ |
+| Settings: change the system switches | ✅ | ❌ | ❌ | ❌ | ❌ |
+| System page, "Login as" | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Assign a plan | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Official GS1 mode on Add product | ✅ | ✅ | ✅ | ✅ | ❌ (owner 2026-12-08; was Super Master only; the API accepts it from any role) |
+
+\*hidden for everyone while the Settings switch "Hide Mapping Code" is on (default). Master and Super Master skip the sign-in OTP. Master / Super Master ignore the module ticks (see `requireModule`).
+
+**Findings (not changed; backend items for §4):**
+1. **Manager and Operator are the same in the API** (both blocked from Users and Companies, everything else by tick). The role is only a label. (The table above from 28 Nov says Operator is "mapping app only"; the code lets an Operator open the panel.)
+2. **The plan lock in the sidebar never shows**: an item only appears when its module is ticked, and a ticked module counts as allowed (`isPlanSufficient || userModules.includes`). The server does not check the plan either.
+3. **An Admin can tick modules for every user of the company, himself included**, so ARIONTRA cannot limit a company by ticks.
+4. **Marketed by API has no module check** (already in §4).
+5. The GS1 restriction was frontend-only; the API never checked it.
+
+**UI changes made from this (owner "A", 2026-12-08, no new data):**
+- **Users → Edit:** module boxes that do nothing for the role (Users and Companies for Manager / Operator) are greyed out with a note; the saved value is not touched.
+- **Users → Add user:** new section "Access" with the same module boxes (same `enabledModules` field the API already takes), starting ticked with the usual pages for the role (`lib/user-modules.ts`): Admin = all 11; Manager = Dashboard, Products, Locations, Batches, Generate codes, Mapping code, Customer scan, Summary, Reports; Operator = Dashboard, Products, Batches, Generate codes, Mapping code. Was: every module for every role. The person adding can change the ticks. Not shown for Master / Super Master.
+- **Add product:** the Standardized / Official GS1 choice is now visible to Super Master, Master, Admin and Manager, with the note "Cannot be changed after saving" (Edit product locks it). Operators still see Standardized only.
+
+**On/off switches (where they live)**
+
+| Where | Switch | Default |
+|---|---|---|
+| Settings, whole system (Super Master only; saved in the database) | Email OTP at sign-in · Email OTP for customers · Verify link inside DataMatrix codes · Show packaging hierarchy in Add product · Show packaging level in Generate codes · Show Mapping code in the sidebar · Confirmations before saving a section (dropdown) | OTP on, customer OTP on, DataMatrix link off, packaging hierarchy **off**, packaging level **off**, Mapping code **off** (the switches are now worded "Show …", so On = shown; the saved values are unchanged) |
+| Settings, this browser only | Show developer and demo options on login · Show Microsoft and GitHub sign-in · Show recent serialization on the dashboard | developer options **on**, Microsoft / GitHub **on**, recent serialization **on** |
+| Users → Edit, per user | Can sign in · the 11 module boxes (each shows its name and one line of what it opens) | all ticked |
+
+*Naming rule (owner, 2026-12-08): every switch says what it does in plain words, On always means the feature is on or shown (no "Hide …" switches), shows an On / Off word next to it, and a chip says who it affects (All users / This browser only). Module boxes use the same names as the sidebar.*
+
 **Sign-up (login page → Company Registration)**
 - Creates the company (plan **Free**, status Active, no expiry) and its first user, and logs the user in straight away (no email check, no approval).
 - The user is now an **Admin** of that company (was **Manager**, which could not even open its own company page).
-- New users get all 11 modules ticked by default; the plan decides what is unlocked.
+- The Admin that sign-up creates gets all 11 modules (database default). Users added from Users → Add user now start with the usual pages for their role (see the checked-against-the-code section above).
 - Users an Admin creates log in on the same Sign In page with the username/email and the password the Admin typed (OTP too when the setting is on).
 
 **API changes made (owner exception: "fix it in the API", 2026-11-28)**
@@ -789,6 +913,44 @@ Found while redesigning. Reported here for the dev team.
    - "This browser only" switches (dev options, SSO, recent serialization) change only this browser; another browser still sees the old value.
    - Confirmations: pick 3 times, open Edit Product, save a section and confirm 3 times; the menu opens below the box and stays on the page.
    - As master / admin / manager: the lock empty state shows and no switches.
+8p. **Design System v3 shell + Products** (at 1366, 1440 and ~2560 wide; as Super Master and as Admin):
+   - Every v2 page: content centred in the sheet on a wide window, no glow top-right, flat primary button, sticky headers still cover the full sheet width when scrolling.
+   - Sidebar: groups and order as in the preview; each role sees the same items as before (Companies / Marketed by / Users only Master, Super Master, Admin; System only Super Master; plan-locked items still open "Feature Locked"); collapsed sidebar shows thin dividers instead of labels.
+   - Products: KPI numbers match the list (Admin: own company only); Category and Marketed By pickers filter the same as before; sort arrows on the right for MRP / Pack; hover shows the chevron; row click and chevron open Edit; Export count matches the filtered list.
+8q. **Add / Edit Product v3** (`/products/new` and an existing product's edit, at 1366×768 and 1440; as Super Master, Master and Admin):
+   - Company (masters only) and Marketed by open a searchable list; picking one fills the field, Company GST updates; submitting empty still shows the red errors.
+   - Packaging type and weight unit pickers show the same options; defaults are "Piece" and "g"; the unit menu opens below the weight field and is not cut off.
+   - Save product creates the product as before; Discard / Back to products still asks about unsaved changes.
+   - Edit: section Save buttons, locks, uploads and QR codes needed work as before; the rail stays visible while scrolling.
+   - Generate codes form uses the v3 form look too (see 8s).
+8y. **System v4** (as Super Master; other roles are redirected to the dashboard as before): the 4 cards show runtime, uptime, memory; values in the table are dots until the eye icon / "Show all values"; copy puts the real value on the clipboard; search filters keys and values; Reset database opens the light popup, "Confirm reset" stays disabled until "reset database" is typed (do not confirm on a real database); "Configure custom seeding data" shows the JSON editor.
+8z. **Users v4** (as Super Master and Admin): list loads; KPI numbers match the list; role chips, search, Company filter (masters only), sort and pagination work; Edit opens the popup with the saved values and saves (blank password keeps the old one); your own row cannot be switched off; Delete asks first; "Login as" works as before; Add user opens the page, validation messages are the same, Admin sees the company read-only and the new user lands in their company; Operator/Manager see no Add user button.
+8za. **Locations v4** (Super Master, Admin): list loads, KPI numbers and type chips match the list, search / Company filter / sort / pagination work, Export CSV count matches; Add location validates the same fields (type, code, name, phone, address, city, state; GLN 13 digits if filled); Edit opens with saved values and each section Save works with the same confirmations; Delete asks first.
+8zb. **Companies v4** (Super Master, Master, Admin): Admin sees only "My company" with Edit (no Add, no Delete); Master has no Delete button; Super Master can delete after the popup; DNS popup shows one CNAME row and Copy works; Add / Edit company validates GSTIN, PAN, FSSAI, IEC, GS1 prefix and `verify.` domain as before; checklist ticks live; per-section Save works.
+8zc. **Support v4** (Super Master, Admin): System console shows the DNS target, mobile endpoint + token (copy works) and the SMTP test (same error / success messages); Company portal (picker for Super Master) tabs work; Save domain keeps the `verify.` rule; Copy snippet / Copy key work; Show / hide key works; Regenerate asks in a popup, then gives a new key.
+8zd. **Popups → pages** (Super Master, Admin): Users: the pencil opens `/users/:id/edit`, same fields as before, Save changes goes back to Users with "User updated successfully", your own row has "Can sign in" locked, a user you may not edit shows "You cannot edit this user"; Companies: the globe icon opens the Edit company page and section 5 shows the CNAME row with Copy (only when a domain is saved); System: "Reset database" opens `/system/reset`, Confirm reset stays disabled until you type `reset database`, the seed JSON editor opens, Back to System leaves without any change.
+8x. **Marketed by v4** (1366 and 1024; as Super Master, Admin): list loads (no KPI cards); Add marketed by and the pencil icon open the new page (`/marketed-by/new`, `/marketed-by/:id/edit`), Save returns to the list; chips All / Used / Not used; search, company filter (masters only); sort by name / company / GSTIN / products; Export CSV (count = filtered list); Add marketed by saves and the list refreshes; Edit shows the "N products use this name" note; Delete says how many products use it and removes only the list entry; Admin sees the company read-only and only own company names.
+8w. **Customer scan, Reports v4; Profile, Settings `.f3`** (1024, 1366): Customer scan: the 4 status cards sit in the hero, clicking a card still filters the table and the active card is outlined; Show numbers / Export all / Export filtered work as before. Reports: the 3 tabs switch report and URL, the 4 cards change per tab and follow the filters ("· filtered"). Profile: Save changes, field errors and password change work as before. Settings: as Super Master each toggle still saves straight away; other roles see the "Only the Super Master" message.
+8wa. **Customer scan history drawer v4** (1366×768, 1024): History opens the drawer; header shows QR suffix + product; Scans / Customers / Cities match the code (a 2–5 scan code says Repeated, 6+ Suspicious, 1 First scan); Cities is red and the red note shows only for codes seen in 2+ cities; Show numbers on the page unmasks mobiles in the drawer too; 12+ scans scroll inside the timeline; close (X) and Esc close it; Tab to the X shows a teal ring.
+8v. **Batches, Generate codes, Mapping code v4** (1024, 1366, 2560): hero with Export in it (count = filtered list, same file as before), KPI icons, Batches Activated bar = Activated ÷ Batches, Mapping overall bar = mapped %. Mapping KPIs still only show when there are rows. All filters, popups and downloads as before.
+8u. **Products v4** (1024, 1280, 1366, 1440 and ~2560 wide; as Super Master, Master, Admin and Manager):
+   - Light hero with title, Export XLSX (count = filtered list) and Add product; 4 KPI cards with icons; With GTIN bar = share of products with a GTIN.
+   - Table: tile colour per category, SKU · Marketed by line, GS1 chip with the GTIN (or "No GTIN"), company GSTIN under it, category chip, MRP, packing in two lines; nothing cut off at 1280.
+   - At 1024: sidebar icons-only (expand button opens it, collapse preference on a big screen unchanged), KPI cards in one compact row, search on its own line, table scrolls sideways only if needed. At 2560: content centred.
+   - Search, Category, Filters popover, chips, sort, pagination, row click, Export work as before. Empty state shows the illustration.
+8t. **Mapping Code v3** (1366×768 and 1440):
+   - KPI cards: Mapped + Remaining = Total; the note says "Filtered list" when a search / filter / status chip is on.
+   - "All batches" view: no sideways scroll at 1366; long product names wrap; progress bar and % stay on one line.
+   - Group by product: group rows open / close, child rows indented; View status popup, search in it, Load more and Close work as before.
+8s. **Generate Codes v3** (1366×768 and 1440):
+   - KPI numbers: Code runs = rows with no filter; QR codes = sum of "Total QR codes"; they do not change with the filters.
+   - Search, product / batch filters (batch list follows the product), Reset, sort, pagination, Export CSV, View popup and the per-run download work as before.
+   - Form: product / batch pickers, quantity limit 1,00,000, expired-batch warning, request summary and Generate codes → codes list, as before.
+8r. **Batches + Add Batch v3** (1366×768 and 1440):
+   - KPI numbers match the list: Activated + Expired = Batches; picking a product in the filter changes the KPIs to that product.
+   - Search, product filter, date filters, chips, sort, pagination and Export XLSX work as before; long batch numbers show in full on hover.
+   - Add batch: product search, typed / calendar dates and their rules, facility picker, Save batch → back to the list; Discard asks about unsaved changes.
+   - Click into any field: teal focus border (also on Add / Edit Product); a batch no. longer than 5 characters shows the green border and tick.
 9. **Visual checks:** at 1440×900 and 1280×800, the logo, icons and both illustrations animate; switching Sign In ↔ Registration crossfades.
 10. Run `pnpm run typecheck` from the repo root (it builds the shared libs first) and confirm there are no errors.
 
@@ -828,3 +990,32 @@ Found while redesigning. Reported here for the dev team.
 | 2026-11-29 | (docs) | Users, Locations, Profile, Settings, System, Support: findings, one design preview, backend items (env leak, per-browser login settings, unused API key, widget scans); code not changed |
 | 2026-11-29 | `20e00cb` + next | Profile redesign (frame v2): same form, fields, validation and API; plan card only for company users with a plan; `/profile` added to AppLayout v2 pages |
 | 2026-11-29 | `ded4fde` | Settings redesign (redo; earlier commits were never pushed and lost): same 10 settings, hooks and API; 5 numbered groups with All users / This browser only tags; SelectMenu instead of native select; lock state for non-Super Master |
+| 2026-12-07 | `afbad49` | Design System v3: centred 1360px shell, sidebar groups (sentence case), flat primary button, glow and reversed sort arrows removed; Products list with KPI cards, eyebrow, v3 table, shared pickers instead of native selects; JetBrains Mono loaded |
+| 2026-12-07 | `1e61c0e` | Design System v3: Add / Edit Product (opt-in `.f3` form styles, sentence-case header, 4 native selects → shared ComboBox / SelectMenu) |
+| 2026-12-07 | `35f106d` | Add / Edit Product QC: MRP in Indian number format in Locked details |
+| 2026-12-07 | (docs) | Work moves to branch `ui-upgrade-07-12-2026` (owner); `ui-redesign` stays at v2 |
+| 2026-12-07 | `99babe6` | Design System v3: Batches list (eyebrow, KPI cards, v3 table) + Add Batch (`.f3` form, plain compliance note); `.f3` focus / valid borders fixed |
+| 2026-12-07 | `2967bdb` | Design System v3: Generate Codes list (eyebrow, KPI cards, v3 table) + form (`.f3`) |
+| 2026-12-07 | `99b72b3` | v3 QC: calendar popup width, no strike-through, ellipsis pagers (Products, Batches), tag wrap on Generate codes, sentence case on Products filters |
+| 2026-12-07 | `8367f2e` | Design System v3: Mapping Code (eyebrow, KPI cards, content-sized v3 table) |
+| 2026-12-07 | `9a49247`, `792d12a` | Design preview v4 Products (premium): navy hero, then light hero + screen sizes 1024–2560 (owner) |
+| 2026-12-07 | `b1fbb51` | Design v4: shared premium styles (`.v4`) + Products list (hero, icon KPIs, Category column, two-line packing, illustrated empty state) |
+| 2026-12-07 | `99b3bfa` | Design v4: sidebar icons-only by default at 768–1120px (saved preference untouched) |
+| 2026-12-07 | `d8f7342`, `5f3448f`, `98997a3` | Design v4: Batches, Generate codes list and Mapping code (hero, icon KPIs, Export in the hero); forms stay on `.f3` |
+| 2026-12-07 | `39a9ab8` | v4 QC by role (code review): same design for every role; empty-state illustration centred |
+| 2026-12-07 | `16831cf` | v4 browser check (Super Master / Admin / Manager, 1024–2560): compact KPI row on mini laptops, subtitle width |
+| 2026-12-08 | (this commit) | Design v4: Marketed by (hero, v4 table, Delete popup; same API calls) |
+| 2026-12-08 | (this commit) | Smaller text on all v4 pages (heading 26px, KPI numbers 24px, table 13px, rows 64px); CSS only |
+| 2026-12-08 | (this commit) | Design v4: System (hero, KPI cards, environment table with hidden values, danger zone, light reset dialog; same API calls) |
+| 2026-12-08 | `3c1d7d6` | Marketed by (owner): KPI cards hidden; Add / Edit popup replaced by the page `new-marketed-by.tsx` (`/marketed-by/new`, `/marketed-by/:id/edit`) |
+| 2026-12-08 | `113a2fc`, `1d4825b`, `44edbeb`, `c103c0b` | Design v4: Customer scan log and Reports (hero, KPI / status cards in the hero); Profile and Settings keep `.f3` (no hero) |
+| 2026-12-08 | `2b277ee` | Design v4: Users (hero, KPI cards, v4 table, Edit / Delete dialogs, Add user .f3 page; same API calls) |
+| 2026-12-08 | `f9719ad` | Design v4: Locations (list, Delete popup, Add / Edit page; hidden unsaved fields commented out) |
+| 2026-12-08 | `e28dfa6` | Design v4: Companies (list, CNAME-only DNS popup, Delete popup, Add / Edit page with checklist) |
+| 2026-12-08 | `46629f5` | Design v4: Support (System console / Company portal, tabs, light code blocks, regenerate popup; fake statuses and dead docs link commented out) |
+| 2026-12-08 | (this commit) | Users Add / Edit module boxes by role, GS1 mode for Super Master, Master, Admin and Manager; §3a checked against the code, on/off switch list |
+| 2026-12-08 | (see git log) | No popups for Edit / forms (scope exception 14): Users Edit page `/users/:id/edit`, Companies DNS instructions inside the Edit company page, System reset page `/system/reset` |
+| 2026-12-08 | (see git log) | Switch and module names in plain words: Settings switches reworded as "Show …" (On = shown, same saved values) with On / Off word; module boxes show a one-line meaning and sidebar names |
+| 2026-12-08 | (see git log) | Dashboard: only a "Coming soon" page on `/dashboard` here (`pages/dashboard-coming-soon.tsx`; the old `dashboard.tsx` with made-up default numbers is off the route, kept in code). The real dashboard (filters, auto refresh, repeated scans per city, scan locations for 100+ cities) is on branch `dashboard-ui-07-12-2026`, with `DASHBOARD-README.md` listing every API it uses and the new ones the backend must add |
+| 2026-12-08 | (see git log) | New file `BACKEND-CHANGES-README.md` (dated): every backend / DB / printer / infrastructure change needed outside the Dashboard (security, roles, unsaved data, scans, codes, reports). The Dashboard list is in `DASHBOARD-README.md` on its own branch |
+| 2026-12-09 | (see git log) | Customer scan history drawer moved to v4 (header band, QR chip, 3 KPI cards, timeline cards); fixed the drawer's page padding and the cut-off close button. Look only |

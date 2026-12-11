@@ -248,41 +248,50 @@ export default function CustomerScan() {
   const selKind = sel ? kindOf(sel) : "one";
 
   return (
-    <div className="ari-pg sheet-sc">
+    <div className="ari-pg v4 sheet-sc">
       <span className="glow a" aria-hidden="true"></span>
       <span className="glow b" aria-hidden="true"></span>
 
       <header className="ph ent">
+        {/* v3/v4: breadcrumb removed (the eyebrow shows the section). Was:
         <nav className="bc" aria-label="Breadcrumb">
           <a href="#">Production</a>
           <ChevronRight />
           <span>Customer scan</span>
         </nav>
-        <div className="ph-r">
-          <div>
-            <h1>Customer Scan Log</h1>
-            <p>Who scanned your products, where, and how often.</p>
+        */}
+        {/* v4 (owner, 2026-12-07): light hero card with title, actions and the status cards. */}
+        <div className="hero">
+          <div className="ph-r">
+            <div>
+              <span className="eb">Production</span>
+              {/* Was: "Customer Scan Log" */}
+              <h1>Customer scan log</h1>
+              <p>Who scanned your products, where, and how often.</p>
+            </div>
+            <div className="ph-a">
+              <button type="button" className="btn2" onClick={() => setShowNumbers((v) => !v)} title={`${showNumbers ? "Hide" : "Show"} full mobile numbers`}>
+                {showNumbers ? <EyeOff /> : <Eye />} {showNumbers ? "Hide numbers" : "Show numbers"}
+              </button>
+              <button type="button" className="btn" onClick={() => exportRows(scans, "all")} disabled={loading} title="Download every scan as CSV (ignores filters)">
+                <Download /> Export all scans
+              </button>
+            </div>
           </div>
-          <div className="ph-a">
-            <button type="button" className="btn2" onClick={() => setShowNumbers((v) => !v)} title={`${showNumbers ? "Hide" : "Show"} full mobile numbers`}>
-              {showNumbers ? <EyeOff /> : <Eye />} {showNumbers ? "Hide numbers" : "Show numbers"}
-            </button>
-            <button type="button" className="btn" onClick={() => exportRows(scans, "all")} disabled={loading} title="Download every scan as CSV (ignores filters)">
-              <Download /> Export all scans
-            </button>
-          </div>
+
+          {!loading && scans.length > 0 && (
+            // Same 4 cards, same numbers, same click-to-filter and the same "only when scans" condition; moved into the hero (was at the top of .body).
+            <div className="kcs">
+              {card("all", <ScanLine />, "Scanned codes", kpi.codes, `${nfmt.format(kpi.scans)} scans in total`, "n")}
+              {card("rep", <History />, "Repeated", kpi.rep, "Scanned 2–5 times", "w")}
+              {card("sus", <AlertTriangle />, "Suspicious", kpi.sus, "Scanned 6+ times", "b")}
+              {card("mc", <MapPin />, "Multiple cities", kpi.mc, "Same code, different cities", "b")}
+            </div>
+          )}
         </div>
       </header>
 
       <section className="body ent">
-        {!loading && scans.length > 0 && (
-          <div className="kcs">
-            {card("all", <ScanLine />, "Scanned codes", kpi.codes, `${nfmt.format(kpi.scans)} scans in total`, "n")}
-            {card("rep", <History />, "Repeated", kpi.rep, "Scanned 2–5 times", "w")}
-            {card("sus", <AlertTriangle />, "Suspicious", kpi.sus, "Scanned 6+ times", "b")}
-            {card("mc", <MapPin />, "Multiple cities", kpi.mc, "Same code, different cities", "b")}
-          </div>
-        )}
 
         <div className="tb">
           <label className="srch">
@@ -471,7 +480,48 @@ export default function CustomerScan() {
 
       {/* Scan Detail History drawer */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="right" className="ari-pg ari-dlg cs-drw w-full sm:max-w-[440px] p-0 flex flex-col h-full gap-0 border-0">
+        <SheetContent side="right" className="ari-pg ari-dlg cs-drw drw4 w-full sm:max-w-[440px] p-0 flex flex-col h-full gap-0 border-0">
+          {/* v4 drawer (2026-12-09): eyebrow, QR chip, 3 summary cards. Same data as before (count, kind, saved scans);
+              Customers / Cities use the same distinct() count as the multi-city note. Old header + strip kept below, commented out. */}
+          <div className="dlg-h drw-h">
+            <div>
+              <span className="drw-eb">Customer scan</span>
+              <SheetTitle asChild><h3>Scan history</h3></SheetTitle>
+              <SheetDescription asChild>
+                <p className="drw-sub">
+                  <span className="drw-qr">QR <span className="mono">{sel?.qr}</span></span>
+                  {sel?.product ? <span className="drw-pr">{sel.product}</span> : null}
+                </p>
+              </SheetDescription>
+            </div>
+          </div>
+          {sel && (
+            <div className="drw-k">
+              <div>
+                <span>Scans</span>
+                <b>{sel.count}</b>
+                <span className={cn("cnt2", selKind)}><em>{KIND_LABEL[selKind]}</em></span>
+              </div>
+              <div>
+                <span>Customers</span>
+                <b>{distinct(sel, "mobile")}</b>
+              </div>
+              <div className={isMultiCity(sel) ? "bad" : undefined}>
+                <span>Cities</span>
+                <b>{distinct(sel, "city")}</b>
+              </div>
+            </div>
+          )}
+          {sel && isMultiCity(sel) && (
+            <div className="note bad2">
+              <AlertTriangle />
+              <div><b>Scanned by {distinct(sel, "mobile")} customers in {distinct(sel, "city")} cities.</b> The same code in different places can mean the code was copied.</div>
+            </div>
+          )}
+          {sel && sel.count > selEvents.length && (
+            <p className="drw-n">Showing the {selEvents.length} saved of {sel.count} scans</p>
+          )}
+          {/* Old v2 header + summary strip:
           <div className="dlg-h">
             <div>
               <SheetTitle asChild><h3>Scan history</h3></SheetTitle>
@@ -494,13 +544,14 @@ export default function CustomerScan() {
               </span>
             </div>
           )}
+          */}
           <ol className="tl">
             {selEvents.map((e, idx) => {
               const first = idx === selEvents.length - 1 && sel!.count <= selEvents.length;
               return (
                 <li key={e.id ?? idx} className={first ? "one" : selKind}>
                   <span className="dot">{first ? <CheckCircle2 /> : <AlertTriangle />}</span>
-                  <div>
+                  <div className="tl-c">
                     <div className="tl-h"><b>{first ? "First scan" : "Repeated scan"}</b><span className="muted">{[e.date, e.time].filter(Boolean).join(" · ")}</span></div>
                     <div className="tl-b">
                       <span>{e.customer || "—"}</span>

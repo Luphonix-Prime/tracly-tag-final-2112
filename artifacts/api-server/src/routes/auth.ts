@@ -1,4 +1,4 @@
-import { Router, type IRouter, type Request } from "express";
+import { Router, type IRouter } from "express";
 import bcrypt from "bcryptjs";
 import { eq, or, and, sql } from "drizzle-orm";
 import { db, usersTable, companiesTable, passkeysTable, deviceCodesTable, systemConfigsTable, passwordResetsTable } from "@workspace/db";
@@ -7,12 +7,6 @@ import crypto from "crypto";
 import { sendOtpEmail, sendPasswordResetEmail } from '../lib/mail.js';
 
 const router: IRouter = Router();
-
-function isSecureCookie(req: Request): boolean {
-  if (process.env.COOKIE_SECURE === "true") return true;
-  if (process.env.COOKIE_SECURE === "false") return false;
-  return req.secure || req.headers["x-forwarded-proto"] === "https";
-}
 
 router.post("/auth/register", async (req, res): Promise<void> => {
   const parsed = RegisterBody.safeParse(req.body);
@@ -89,7 +83,7 @@ router.post("/auth/register", async (req, res): Promise<void> => {
       signed: true,
       httpOnly: true,
       maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
-      secure: isSecureCookie(req),
+      secure: isProduction,
       sameSite: "lax",
     });
 
@@ -197,7 +191,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
       signed: true,
       httpOnly: true,
       maxAge: 1000 * 60 * 5, // 5 minutes
-      secure: isSecureCookie(req),
+      secure: isProduction,
       sameSite: "lax",
     });
 
@@ -205,7 +199,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
       otpRequired: true,
       userId: user.id,
       email: user.email,
-      ...(isProduction ? {} : { otpCode }),
+      otpCode, // Fallback for developer/offline testing
     });
     return;
   }
@@ -214,7 +208,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     signed: true,
     httpOnly: true,
     maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
-    secure: isSecureCookie(req),
+    secure: isProduction,
     sameSite: "lax",
   });
 
@@ -236,84 +230,8 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   );
 });
 
-router.post("/auth/send-otp", async (req, res): Promise<void> => {
-  const emailRaw = typeof req.body?.email === "string" ? req.body.email.trim() : "";
-  if (!emailRaw || !/\S+@\S+\.\S+/.test(emailRaw)) {
-    res.status(400).json({ error: "Please enter a valid email address." });
-    return;
-  }
-
-  const normalizedEmail = emailRaw.toLowerCase();
-  const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-
-  try {
-    await sendOtpEmail(emailRaw, otpCode, { purpose: "customer_scan", throwOnError: true });
-  } catch (err: any) {
-    req.log.error({ err, email: normalizedEmail }, "Failed to send customer verification OTP email");
-    res.status(502).json({ error: "Unable to send verification email right now. Please try again." });
-    return;
-  }
-
-  const payload = JSON.stringify({
-    email: normalizedEmail,
-    otp: otpCode,
-    expiresAt: Date.now() + 5 * 60 * 1000,
-  });
-
-  res.cookie("customer_otp", payload, {
-    signed: true,
-    httpOnly: true,
-    maxAge: 1000 * 60 * 5, // 5 minutes
-    secure: isSecureCookie(req),
-    sameSite: "lax",
-  });
-
-  const isProduction = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
-  res.json({
-    success: true,
-    message: "Verification code sent to email",
-    ...(isProduction ? {} : { otpCode }),
-  });
-});
-
 router.post("/auth/verify-otp", async (req, res): Promise<void> => {
-  const otpRaw = typeof req.body?.otp === "string" ? req.body.otp.trim() : String(req.body?.otp ?? "").trim();
-  const emailRaw = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
-
-  // Customer scan email OTP verification flow
-  if (emailRaw) {
-    const customerOtpPayload = req.signedCookies?.["customer_otp"];
-    if (!customerOtpPayload) {
-      res.status(400).json({ error: "Verification code expired or not requested. Please request a new code." });
-      return;
-    }
-
-    let cPayload: { email: string; otp: string; expiresAt: number };
-    try {
-      cPayload = JSON.parse(customerOtpPayload);
-    } catch {
-      res.status(400).json({ error: "Invalid verification session. Please request a new code." });
-      return;
-    }
-
-    if (Date.now() > cPayload.expiresAt) {
-      res.clearCookie("customer_otp");
-      res.status(400).json({ error: "Verification code has expired. Please request a new code." });
-      return;
-    }
-
-    if (cPayload.email !== emailRaw || cPayload.otp !== otpRaw) {
-      res.status(400).json({ error: "Incorrect OTP code. Please try again." });
-      return;
-    }
-
-    res.clearCookie("customer_otp");
-    res.json({ success: true, verified: true });
-    return;
-  }
-
-  // User login 2FA OTP verification flow
-  const otp = otpRaw;
+  const { otp } = req.body;
   const tempOtpPayload = req.signedCookies?.["temp_otp"];
 
   if (!tempOtpPayload) {
@@ -375,7 +293,7 @@ router.post("/auth/verify-otp", async (req, res): Promise<void> => {
     signed: true,
     httpOnly: true,
     maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
-    secure: isSecureCookie(req),
+    secure: isProduction,
     sameSite: "lax",
   });
 
@@ -518,7 +436,7 @@ router.post("/auth/impersonate/:userId", async (req, res): Promise<void> => {
     signed: true,
     httpOnly: true,
     maxAge: 1000 * 60 * 60 * 24, // 24 hours
-    secure: isSecureCookie(req),
+    secure: isProduction,
     sameSite: "lax",
   });
 
@@ -526,7 +444,7 @@ router.post("/auth/impersonate/:userId", async (req, res): Promise<void> => {
     signed: true,
     httpOnly: true,
     maxAge: 1000 * 60 * 60 * 24 * 7,
-    secure: isSecureCookie(req),
+    secure: isProduction,
     sameSite: "lax",
   });
 
@@ -587,7 +505,7 @@ router.post("/auth/stop-impersonation", async (req, res): Promise<void> => {
     signed: true,
     httpOnly: true,
     maxAge: 1000 * 60 * 60 * 24 * 7,
-    secure: isSecureCookie(req),
+    secure: isProduction,
     sameSite: "lax",
   });
 
@@ -628,7 +546,7 @@ router.post("/auth/passkey/register-options", async (req, res): Promise<void> =>
     signed: true,
     httpOnly: true,
     maxAge: 1000 * 60 * 5,
-    secure: isSecureCookie(req),
+    secure: isProduction,
     sameSite: "lax",
   });
 
@@ -738,7 +656,7 @@ router.post("/auth/passkey/register-verify", async (req, res): Promise<void> => 
       signed: true,
       httpOnly: true,
       maxAge: 1000 * 60 * 60 * 24 * 7,
-      secure: isSecureCookie(req),
+      secure: isProduction,
       sameSite: "lax",
     });
 
@@ -799,7 +717,7 @@ router.post("/auth/passkey/login-options", async (req, res): Promise<void> => {
       signed: true,
       httpOnly: true,
       maxAge: 1000 * 60 * 5,
-      secure: isSecureCookie(req),
+      secure: isProduction,
       sameSite: "lax",
     });
 
@@ -883,7 +801,7 @@ router.post("/auth/passkey/login-verify", async (req, res): Promise<void> => {
       signed: true,
       httpOnly: true,
       maxAge: 1000 * 60 * 60 * 24 * 7,
-      secure: isSecureCookie(req),
+      secure: isProduction,
       sameSite: "lax",
     });
 
@@ -998,7 +916,7 @@ router.post("/auth/device/token", async (req, res): Promise<void> => {
         signed: true,
         httpOnly: true,
         maxAge: 1000 * 60 * 60 * 24 * 7,
-        secure: isSecureCookie(req),
+        secure: isProduction,
         sameSite: "lax",
       });
 

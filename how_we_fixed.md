@@ -199,3 +199,39 @@ sudo kubectl exec -it -n tracelytag deployment/tracelytag-backend -- node ./arti
 sudo kubectl exec -it -n tracelytag deployment/tracelytag-postgres -- psql -U tracelytag -d tracelytag -c "SELECT id, username, email, role, is_active FROM users;"
 
 Paste the output once comp
+
+
+## PERmission error
+
+Analyzed how_we_fixed.md:L1-200
+Analyzed Jenkinsfile:L128-220
+
+[how_we_fixed.md](file:///c:/Users/Keval/Documents/tracelytag/my-merger/tracly-tag-final/how_we_fixed.md) only documents the PostgreSQL table creation and seeding fix (`CREATE TABLE ...` + `seed.mjs`) — it does not cover this `k3s.yaml` permission error.
+
+### Why this happens
+In [Jenkinsfile](file:///c:/Users/Keval/Documents/tracelytag/my-merger/tracly-tag-final/Jenkinsfile#L135-L143), the pipeline checks `-f` and `-s` on `/etc/rancher/k3s/k3s.yaml` (which succeed without read access) and then tries to `cp` it as the `jenkins` user.  
+By default, K3s creates `/etc/rancher/k3s/k3s.yaml` with `0600` (`root:root`) permissions and **resets it back to `0600` on every K3s restart or upgrade**, so a one-time `chmod 644` eventually breaks again.
+
+---
+
+### Permanent Fix on the VPS
+
+Run this on your OVH Ubuntu VPS so K3s always writes `/etc/rancher/k3s/k3s.yaml` with `0644` permissions across restarts and reboots:
+
+```bash
+# 1. Permanently configure K3s to set 0644 on k3s.yaml
+sudo mkdir -p /etc/rancher/k3s
+grep -q 'write-kubeconfig-mode' /etc/rancher/k3s/config.yaml 2>/dev/null || echo 'write-kubeconfig-mode: "0644"' | sudo tee -a /etc/rancher/k3s/config.yaml
+
+# 2. Restart K3s to apply the config immediately
+sudo systemctl restart k3s
+
+# 3. Verify permissions on host and inside the Jenkins container
+ls -la /etc/rancher/k3s/k3s.yaml
+docker exec jenkins test -r /etc/rancher/k3s/k3s.yaml && echo "OK: Jenkins can read k3s.yaml"
+```
+
+---
+
+### Optional: Stricter Alternative (without `0644` on the host)
+If you prefer keeping `/etc/rancher/k3s/k3s.yaml` at `0600`, copy it once into Jenkins's persistent home (`docker exec -u root jenkins sh -c 'mkdir -p /var/jenkins_home/.kube && cp /etc/rancher/k3s/k3s.yaml /var/jenkins_home/.kube/config && chown -R jenkins:jenkins /var/jenkins_home/.kube && chmod 600 /var/jenkins_home/.kube/config'`) and change `[ -f "/etc/rancher/k3s/k3s.yaml" ]` in [Jenkinsfile](file:///c:/Users/Keval/Documents/tracelytag/my-merger/tracly-tag-final/Jenkinsfile#L135) to `[ -r "/etc/rancher/k3s/k3s.yaml" ]` so it falls back to `${HOME}/.kube/config`. (Note: if K3s rotates its certs/tokens later, you would need to re-copy it.)

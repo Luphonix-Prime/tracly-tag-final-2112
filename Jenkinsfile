@@ -15,7 +15,8 @@ pipeline {
         booleanParam(name: 'PUSH_TO_DOCKER_HUB', defaultValue: true, description: 'Push built images to Docker Hub')
         booleanParam(name: 'AUTO_BOOTSTRAP_K3S', defaultValue: true, description: 'Auto-install lightweight K3s cluster on VPS if not detected')
         booleanParam(name: 'TRIGGER_ROLLOUT_RESTART', defaultValue: true, description: 'Enforce zero-downtime rolling restart of microservices')
-        booleanParam(name: 'PURGE_AND_RESET_ALL', defaultValue: false, description: 'Wipe all existing K8s pods, delete old Docker images and build caches before deploying')
+        booleanParam(name: 'PURGE_AND_RESET_ALL', defaultValue: false, description: 'Wipe all existing K8s pods, PVCs, old Docker images and build caches before deploying')
+        booleanParam(name: 'SEED_DEFAULT_USERS', defaultValue: true, description: 'Automatically seed default users (supermaster, master, demo_admin) so login works immediately')
         booleanParam(name: 'NO_CACHE', defaultValue: true, description: 'Build Docker images with --no-cache to guarantee fresh code')
     }
 
@@ -101,29 +102,6 @@ pipeline {
             }
         }
 
-        stage('Purge & Reset Existing Deployments') {
-            when {
-                expression { return params.PURGE_AND_RESET_ALL }
-            }
-            steps {
-                script {
-                    echo "[!] RESET TRIGGERED: Purging previous workloads and build caches..."
-                    sh '''
-                        export KUBECONFIG="${WORKSPACE}/.kube/config"
-
-                        echo "[*] Deleting previous deployments in namespace ${NAMESPACE}..."
-                        kubectl delete deployment --all -n "${NAMESPACE}" --timeout=60s || true
-                        kubectl delete statefulset --all -n "${NAMESPACE}" --timeout=60s || true
-                        kubectl delete pod --all -n "${NAMESPACE}" --force --grace-period=0 || true
-
-                        echo "[*] Purging unused Docker build cache & dangling images..."
-                        docker image prune -af || true
-                        docker builder prune -af || true
-                    '''
-                }
-            }
-        }
-
         stage('Verify VPS Cluster Reachability') {
             steps {
                 script {
@@ -181,6 +159,30 @@ pipeline {
                                 exit 1
                             fi
                         fi
+                    '''
+                }
+            }
+        }
+
+        stage('Purge & Reset Existing Deployments') {
+            when {
+                expression { return params.PURGE_AND_RESET_ALL }
+            }
+            steps {
+                script {
+                    echo "[!] RESET TRIGGERED: Purging previous workloads, PVCs, and build caches..."
+                    sh '''
+                        export KUBECONFIG="${WORKSPACE}/.kube/config"
+
+                        echo "[*] Deleting previous deployments and PVC storage in namespace ${NAMESPACE}..."
+                        kubectl delete deployment --all -n "${NAMESPACE}" --timeout=60s || true
+                        kubectl delete statefulset --all -n "${NAMESPACE}" --timeout=60s || true
+                        kubectl delete pvc --all -n "${NAMESPACE}" --timeout=60s || true
+                        kubectl delete pod --all -n "${NAMESPACE}" --force --grace-period=0 || true
+
+                        echo "[*] Purging unused Docker build cache & dangling images..."
+                        docker image prune -af || true
+                        docker builder prune -af || true
                     '''
                 }
             }
@@ -321,6 +323,20 @@ pipeline {
 
                         echo "Waiting for frontend deployment rollout to complete..."
                         kubectl rollout status deployment/tracelytag-frontend -n "${env.NAMESPACE}" --timeout=180s
+                    """
+                }
+            }
+        }
+
+        stage('Seed Default Users & Ensure Logins') {
+            when {
+                expression { return params.SEED_DEFAULT_USERS || params.PURGE_AND_RESET_ALL }
+            }
+            steps {
+                script {
+                    echo "[*] Seeding default database users (supermaster, master, demo_admin)..."
+                    sh """
+                        kubectl exec -n "${env.NAMESPACE}" deployment/tracelytag-backend -- node ./artifacts/api-server/dist/seed.mjs || echo "[!] Seed notice: check backend logs if already seeded."
                     """
                 }
             }

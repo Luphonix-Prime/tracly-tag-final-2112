@@ -17,9 +17,12 @@ type Scope = "all" | "me";
 
 function Toggle({ id, checked, onChange }: { id: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button type="button" id={id} role="switch" aria-checked={checked} className={cn("sw", checked && "on")} onClick={() => onChange(!checked)}>
-      <i />
-    </button>
+    <span className="swt">
+      <em className={cn(checked && "on")}>{checked ? "On" : "Off"}</em>
+      <button type="button" id={id} role="switch" aria-checked={checked} className={cn("sw", checked && "on")} onClick={() => onChange(!checked)}>
+        <i />
+      </button>
+    </span>
   );
 }
 
@@ -27,11 +30,10 @@ function Row({ id, title, desc, scope, control }: { id: string; title: string; d
   return (
     <div className="tgr">
       <div>
-        <label htmlFor={id}>
-          {title}
-          <span className={cn("scp", scope)}>{scope === "all" ? "All users" : "This browser only"}</span>
-        </label>
+        <label htmlFor={id}>{title}</label>
         {desc && <span>{desc}</span>}
+        {/* v4 QC: the "who it affects" chip always sits on its own line under the text, so long titles do not push it around */}
+        <span className={cn("scp", scope)}>{scope === "all" ? "Affects all users" : "This browser only"}</span>
       </div>
       {control}
     </div>
@@ -120,6 +122,7 @@ export default function Settings() {
 
   const isSuperMaster = currentUser?.role === "super_master";
 
+  // v4: settings keep the v3 card look (.f3) and the sticky header, no hero (see UI-REDESIGN.md).
   const header = (subtitle: string) => (
     <header className="ph sticky">
       <nav className="bc" aria-label="Breadcrumb">
@@ -138,7 +141,7 @@ export default function Settings() {
 
   if (!isSuperMaster) {
     return (
-      <div className="ari-pg sheet-sc">
+      <div className="ari-pg f3 sheet-sc">
         {header("Platform settings.")}
         <section className="body ent">
           <div className="empty bx">
@@ -152,7 +155,7 @@ export default function Settings() {
   }
 
   return (
-    <div className="ari-pg sheet-sc">
+    <div className="ari-pg f3 sheet-sc">
       <span className="glow a" aria-hidden="true"></span>
       <span className="glow b" aria-hidden="true"></span>
 
@@ -163,22 +166,22 @@ export default function Settings() {
           <Group n={1} title="Login page">
             <Row
               id="dev-options-toggle"
-              title="Hide developer & demo options"
-              desc="Hides Device Sim, Passkey Sign In, Demo Credentials and SMTP Test on the login page."
+              title="Show developer & demo options"
+              desc="On: the login page shows Device Sim, Passkey sign-in, Demo credentials and SMTP test. Meant for testing; keep it off on a live system."
               scope="me"
-              control={<Toggle id="dev-options-toggle" checked={hideDevOptions} onChange={setDevVisibility} />}
+              control={<Toggle id="dev-options-toggle" checked={!hideDevOptions} onChange={(on) => setDevVisibility(!on)} />}
             />
             <Row
               id="sso-options-toggle"
-              title="Hide Microsoft & GitHub sign-in"
-              desc="Hides the Microsoft and GitHub buttons on the login page."
+              title="Show Microsoft & GitHub sign-in"
+              desc="On: the login page shows the Microsoft and GitHub buttons."
               scope="me"
-              control={<Toggle id="sso-options-toggle" checked={hideSsoOptions} onChange={setSsoVisibility} />}
+              control={<Toggle id="sso-options-toggle" checked={!hideSsoOptions} onChange={(on) => setSsoVisibility(!on)} />}
             />
             <Row
               id="otp-system-toggle"
-              title="Ask for an email OTP at sign-in"
-              desc="Users must enter the code sent to their email. Off: sign-in skips the OTP step."
+              title="Email OTP at sign-in"
+              desc="On: every user must enter the code sent to their email when signing in. Off: sign-in skips the OTP step."
               scope="all"
               control={<Toggle id="otp-system-toggle" checked={enableOtpSystem} onChange={toggleOtpSystem} />}
             />
@@ -187,8 +190,8 @@ export default function Settings() {
           <Group n={2} title="Customer verify page">
             <Row
               id="customer-scan-otp-toggle"
-              title="Ask customers for an email OTP"
-              desc="Customers must enter the code sent to their email before seeing the result. Off: no OTP step."
+              title="Email OTP for customers"
+              desc="On: a customer must enter the code sent to their email before seeing the verify result. Off: the result shows straight away."
               scope="all"
               control={<Toggle id="customer-scan-otp-toggle" checked={enableCustomerScanOtp} onChange={toggleCustomerScanOtp} />}
             />
@@ -197,39 +200,41 @@ export default function Settings() {
           <Group n={3} title="Codes & products">
             <Row
               id="datamatrix-url-toggle"
-              title="Put the verify link in DataMatrix codes"
-              desc="Scanning a code with a phone opens the product verify page."
+              title="Verify link inside DataMatrix codes"
+              desc="On: scanning a code with a phone camera opens the product verify page. Off: the code holds only the code text."
               scope="all"
               control={<Toggle id="datamatrix-url-toggle" checked={datamatrixUrlMode} onChange={setUrlMode} />}
             />
             <Row
               id="packaging-hierarchy-toggle"
-              title="Hide packaging hierarchy in Add Product"
-              desc="Hides the shipper and pallet inputs."
+              title="Show packaging hierarchy in Add product"
+              desc="On: Add product shows the shipper and pallet inputs. Off: they are hidden."
               scope="all"
-              control={<Toggle id="packaging-hierarchy-toggle" checked={hidePackagingHierarchy} onChange={togglePackagingHierarchyVisibility} />}
+              control={<Toggle id="packaging-hierarchy-toggle" checked={!hidePackagingHierarchy} onChange={(on) => togglePackagingHierarchyVisibility(!on)} />}
             />
             <Row
               id="packaging-level-toggle"
-              title="Hide packaging level in Generate Codes"
-              desc="Hides the packaging level dropdown."
+              title="Show packaging level in Generate codes"
+              desc="On: Generate codes shows the packaging level dropdown. Off: it is hidden and the level stays Unit."
               scope="all"
-              control={<Toggle id="packaging-level-toggle" checked={hidePackagingLevel} onChange={togglePackagingLevelVisibility} />}
+              control={<Toggle id="packaging-level-toggle" checked={!hidePackagingLevel} onChange={(on) => togglePackagingLevelVisibility(!on)} />}
             />
           </Group>
 
           <Group n={4} title="Sidebar & dashboard">
             <Row
               id="mapping-code-toggle"
-              title="Hide Mapping Code in the sidebar"
+              title="Show Mapping code in the sidebar"
+              desc="On: the Mapping code page (status of mapped codes) is in the left menu. Off: it is hidden for everyone."
               scope="all"
-              control={<Toggle id="mapping-code-toggle" checked={hideMappingCode} onChange={toggleVisibility} />}
+              control={<Toggle id="mapping-code-toggle" checked={!hideMappingCode} onChange={(on) => toggleVisibility(!on)} />}
             />
             <Row
               id="recent-serialization-toggle"
-              title="Hide recent serialization on the dashboard"
+              title="Show recent serialization on the dashboard"
+              desc="On: the dashboard lists the latest code runs. Off: that list is hidden."
               scope="me"
-              control={<Toggle id="recent-serialization-toggle" checked={hideRecentSerialization} onChange={toggleRecentSerialization} />}
+              control={<Toggle id="recent-serialization-toggle" checked={!hideRecentSerialization} onChange={(on) => toggleRecentSerialization(!on)} />}
             />
           </Group>
 
@@ -237,7 +242,7 @@ export default function Settings() {
             <Row
               id="confirm-alerts-count"
               title="Confirmations before saving a section"
-              desc="How many times a user must confirm when saving changes on an edit page."
+              desc="How many times a user must confirm when saving changes on an Edit page (for example Edit company)."
               scope="all"
               control={
                 <div className="tbp sm" style={{ width: 140 }}>

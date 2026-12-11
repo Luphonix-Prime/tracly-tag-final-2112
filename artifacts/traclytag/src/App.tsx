@@ -15,11 +15,15 @@ import ResetPassword from "@/pages/reset-password";
 import PublicVerify from "@/pages/public-verify";
 import Activate from "@/pages/activate";
 import { BrandedPortal } from "@/components/BrandedPortal";
-import Dashboard from "@/pages/dashboard";
+// Dashboard: the full page is on branch dashboard-ui-07-12-2026. Here /dashboard shows a "Coming soon" page (owner, 2026-12-08). The old page stays in the code, off the route.
+// import Dashboard from "@/pages/dashboard";
+import Dashboard from "@/pages/dashboard-coming-soon";
 import Companies from "@/pages/companies";
 import MarketedByPage from "@/pages/marketed-by";
+import NewMarketedBy from "@/pages/new-marketed-by";
 import NewCompany from "@/pages/new-company";
 import Users from "@/pages/users";
+import EditUser from "@/pages/edit-user";
 import NewUser from "@/pages/new-user";
 import Products from "@/pages/products";
 import NewProduct from "@/pages/new-product";
@@ -42,6 +46,7 @@ import Settings from "@/pages/settings";
 import Support from "@/pages/support";
 import Profile from "@/pages/profile";
 import System from "@/pages/system";
+import SystemReset from "@/pages/system-reset";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -220,8 +225,11 @@ function Router() {
       <Route path="/companies/new"><ProtectedRoute component={NewCompany} /></Route>
       <Route path="/companies/:id/edit"><ProtectedRoute component={NewCompany} /></Route>
       <Route path="/marketed-by"><ProtectedRoute component={MarketedByPage} /></Route>
+      <Route path="/marketed-by/new"><ProtectedRoute component={NewMarketedBy} /></Route>
+      <Route path="/marketed-by/:id/edit"><ProtectedRoute component={NewMarketedBy} /></Route>
       <Route path="/users"><ProtectedRoute component={Users} /></Route>
       <Route path="/users/new"><ProtectedRoute component={NewUser} /></Route>
+      <Route path="/users/:id/edit"><ProtectedRoute component={EditUser} /></Route>
       <Route path="/products"><ProtectedRoute component={Products} /></Route>
       <Route path="/products/new"><ProtectedRoute component={NewProduct} /></Route>
       <Route path="/products/:id/edit"><ProtectedRoute component={NewProduct} /></Route>
@@ -248,6 +256,7 @@ function Router() {
       <Route path="/support"><ProtectedRoute component={Support} /></Route>
       <Route path="/profile"><ProtectedRoute component={Profile} /></Route>
       <Route path="/system"><ProtectedRoute component={System} /></Route>
+      <Route path="/system/reset"><ProtectedRoute component={SystemReset} /></Route>
       <Route component={NotFound} />
     </Switch>
   );

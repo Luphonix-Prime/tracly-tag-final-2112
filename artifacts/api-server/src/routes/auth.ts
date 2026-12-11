@@ -4,7 +4,7 @@ import { eq, or, and, sql } from "drizzle-orm";
 import { db, usersTable, companiesTable, passkeysTable, deviceCodesTable, systemConfigsTable, passwordResetsTable } from "@workspace/db";
 import { LoginBody, LoginResponse, RegisterBody } from "@workspace/api-zod";
 import crypto from "crypto";
-import { sendOtpEmail, sendPasswordResetEmail } from '../lib/mail.js';
+import { sendOtpEmail, sendPasswordResetEmail, sendNewUserNotificationEmail } from '../lib/mail.js';
 
 const router: IRouter = Router();
 
@@ -49,66 +49,48 @@ router.post("/auth/register", async (req, res): Promise<void> => {
   }
 
   try {
-    // Create the company
-    const [company] = await db
-      .insert(companiesTable)
-      .values({
-        name: companyName,
-        email: companyEmail,
-        address: companyWebsiteUrl,
-        gstin: null,
-      })
-      .returning();
-
-    if (!company) {
-      throw new Error("Failed to create company");
-    }
-
     // Hash password
     const passwordHash = await bcrypt.hash(password, 10);
+    const isProduction = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
 
-    // Create administrator user linked to company
-    const [user] = await db
-      .insert(usersTable)
-      .values({
-        username,
-        email,
-        phone: phone ?? null,
-        passwordHash,
-        role: "admin", // owner decision 2026-11-28: the person who signs up owns the company (was "client_admin" = Manager)
-        companyId: company.id,
-      })
-      .returning();
-
-    if (!user) {
-      throw new Error("Failed to create user");
+    // Generate random 6-digit OTP and send verification email before activating account
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    try {
+      await sendOtpEmail(email.trim(), otpCode, { purpose: "signup", throwOnError: isProduction });
+    } catch (mailErr) {
+      req.log.error({ err: mailErr, email: email.trim() }, "Failed to send signup OTP email");
+      res.status(502).json({ error: "Unable to send verification email right now. Please check email address or SMTP configuration." });
+      return;
     }
 
-    const isProduction = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
-    res.cookie("connect.sid", user.id.toString(), {
+    const otpPayload = JSON.stringify({
+      type: "signup",
+      otp: otpCode,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+      registration: {
+        username: username.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        passwordHash,
+        companyName: companyName.trim(),
+        companyEmail: companyEmail.trim(),
+        companyWebsiteUrl: companyWebsiteUrl.trim(),
+      },
+    });
+
+    res.cookie("temp_otp", otpPayload, {
       signed: true,
       httpOnly: true,
-      maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
+      maxAge: 1000 * 60 * 5, // 5 minutes
       secure: isSecureCookie(req),
       sameSite: "lax",
     });
 
-    res.status(201).json(
-      LoginResponse.parse({
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        role: user.role,
-        companyId: user.companyId,
-        companyName: company.name,
-        companyUrl: company.companyUrl ?? null,
-        isActive: user.isActive,
-        enabledModules: user.enabledModules,
-        subscriptionPlan: company.subscriptionPlan,
-        subscriptionStatus: company.subscriptionStatus,
-        subscriptionExpiresAt: company.subscriptionExpiresAt,
-      }),
-    );
+    res.status(200).json({
+      otpRequired: true,
+      email: email.trim(),
+      ...(isProduction ? {} : { otpCode }),
+    });
   } catch (err) {
     req.log.error({ err }, "Registration failed");
     res.status(400).json({ error: "Registration failed. Please try again." });
@@ -312,25 +294,138 @@ router.post("/auth/verify-otp", async (req, res): Promise<void> => {
     return;
   }
 
-  // User login 2FA OTP verification flow
+  // User login 2FA or signup OTP verification flow
   const otp = otpRaw;
   const tempOtpPayload = req.signedCookies?.["temp_otp"];
 
   if (!tempOtpPayload) {
-    res.status(400).json({ error: "Session expired or OTP request invalid. Please log in again." });
+    res.status(400).json({ error: "Session expired or OTP request invalid. Please try again." });
     return;
   }
 
-  let payload: { userId: number; otp: string };
+  let payload: {
+    type?: "login" | "signup";
+    userId?: number;
+    otp: string;
+    expiresAt?: number;
+    registration?: {
+      username: string;
+      email: string;
+      phone: string;
+      passwordHash: string;
+      companyName: string;
+      companyEmail: string;
+      companyWebsiteUrl: string;
+    };
+  };
   try {
     payload = JSON.parse(tempOtpPayload);
   } catch (e) {
-    res.status(400).json({ error: "Invalid session payload. Please log in again." });
+    res.status(400).json({ error: "Invalid session payload. Please try again." });
+    return;
+  }
+
+  if (payload.expiresAt && Date.now() > payload.expiresAt) {
+    res.clearCookie("temp_otp");
+    res.status(400).json({ error: "Verification code has expired. Please request a new code." });
     return;
   }
 
   if (payload.otp !== otp) {
     res.status(400).json({ error: "Incorrect OTP code. Please try again." });
+    return;
+  }
+
+  if (payload.type === "signup" && payload.registration) {
+    const reg = payload.registration;
+
+    const [existingUser] = await db
+      .select()
+      .from(usersTable)
+      .where(
+        or(
+          sql`lower(${usersTable.username}) = ${reg.username.toLowerCase()}`,
+          sql`lower(${usersTable.email}) = ${reg.email.toLowerCase()}`
+        )
+      );
+
+    if (existingUser) {
+      res.clearCookie("temp_otp");
+      res.status(400).json({ error: "Username or email already exists." });
+      return;
+    }
+
+    const [company] = await db
+      .insert(companiesTable)
+      .values({
+        name: reg.companyName,
+        email: reg.companyEmail,
+        address: reg.companyWebsiteUrl,
+        gstin: null,
+      })
+      .returning();
+
+    if (!company) {
+      res.status(500).json({ error: "Failed to create company" });
+      return;
+    }
+
+    const [newUser] = await db
+      .insert(usersTable)
+      .values({
+        username: reg.username,
+        email: reg.email,
+        phone: reg.phone ?? null,
+        passwordHash: reg.passwordHash,
+        role: "admin",
+        companyId: company.id,
+      })
+      .returning();
+
+    if (!newUser) {
+      res.status(500).json({ error: "Failed to create user" });
+      return;
+    }
+
+    res.clearCookie("temp_otp");
+    res.cookie("connect.sid", newUser.id.toString(), {
+      signed: true,
+      httpOnly: true,
+      maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
+      secure: isSecureCookie(req),
+      sameSite: "lax",
+    });
+
+    await sendNewUserNotificationEmail({
+      username: newUser.username,
+      email: newUser.email,
+      phone: newUser.phone,
+      companyName: company.name,
+      companyEmail: company.email,
+      role: newUser.role,
+    });
+
+    res.json(
+      LoginResponse.parse({
+        id: newUser.id,
+        username: newUser.username,
+        email: newUser.email,
+        role: newUser.role,
+        companyId: newUser.companyId,
+        companyName: company.name,
+        companyUrl: company.companyUrl ?? null,
+        isActive: newUser.isActive,
+        enabledModules: newUser.enabledModules,
+        subscriptionPlan: company.subscriptionPlan,
+        subscriptionStatus: company.subscriptionStatus,
+        subscriptionExpiresAt: company.subscriptionExpiresAt,
+      }),
+    );
+    return;
+  }
+
+  if (!payload.userId) {
+    res.status(400).json({ error: "Invalid session payload. Please log in again." });
     return;
   }
 

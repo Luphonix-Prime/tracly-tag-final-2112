@@ -18771,14 +18771,14 @@ var require_etag = __commonJS({
   "../../node_modules/.pnpm/etag@1.8.1/node_modules/etag/index.js"(exports, module) {
     "use strict";
     module.exports = etag;
-    var crypto4 = __require("crypto");
+    var crypto5 = __require("crypto");
     var Stats = __require("fs").Stats;
     var toString = Object.prototype.toString;
     function entitytag(entity) {
       if (entity.length === 0) {
         return '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"';
       }
-      var hash2 = crypto4.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
+      var hash2 = crypto5.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
       var len = typeof entity === "string" ? Buffer.byteLength(entity, "utf8") : entity.length;
       return '"' + len.toString(16) + "-" + hash2 + '"';
     }
@@ -22253,17 +22253,17 @@ var require_content_disposition = __commonJS({
 // ../../node_modules/.pnpm/cookie-signature@1.2.2/node_modules/cookie-signature/index.js
 var require_cookie_signature = __commonJS({
   "../../node_modules/.pnpm/cookie-signature@1.2.2/node_modules/cookie-signature/index.js"(exports) {
-    var crypto4 = __require("crypto");
+    var crypto5 = __require("crypto");
     exports.sign = function(val, secret2) {
       if ("string" != typeof val) throw new TypeError("Cookie value must be provided as a string.");
       if (null == secret2) throw new TypeError("Secret key must be provided.");
-      return val + "." + crypto4.createHmac("sha256", secret2).update(val).digest("base64").replace(/\=+$/, "");
+      return val + "." + crypto5.createHmac("sha256", secret2).update(val).digest("base64").replace(/\=+$/, "");
     };
     exports.unsign = function(input, secret2) {
       if ("string" != typeof input) throw new TypeError("Signed cookie string must be provided.");
       if (null == secret2) throw new TypeError("Secret key must be provided.");
       var tentativeValue = input.slice(0, input.lastIndexOf(".")), expectedInput = exports.sign(tentativeValue, secret2), expectedBuffer = Buffer.from(expectedInput), inputBuffer = Buffer.from(input);
-      return expectedBuffer.length === inputBuffer.length && crypto4.timingSafeEqual(expectedBuffer, inputBuffer) ? tentativeValue : false;
+      return expectedBuffer.length === inputBuffer.length && crypto5.timingSafeEqual(expectedBuffer, inputBuffer) ? tentativeValue : false;
     };
   }
 });
@@ -28456,11 +28456,11 @@ var require_logger = __commonJS({
 // ../../node_modules/.pnpm/cookie-signature@1.0.6/node_modules/cookie-signature/index.js
 var require_cookie_signature2 = __commonJS({
   "../../node_modules/.pnpm/cookie-signature@1.0.6/node_modules/cookie-signature/index.js"(exports) {
-    var crypto4 = __require("crypto");
+    var crypto5 = __require("crypto");
     exports.sign = function(val, secret2) {
       if ("string" != typeof val) throw new TypeError("Cookie value must be provided as a string.");
       if ("string" != typeof secret2) throw new TypeError("Secret string must be provided.");
-      return val + "." + crypto4.createHmac("sha256", secret2).update(val).digest("base64").replace(/\=+$/, "");
+      return val + "." + crypto5.createHmac("sha256", secret2).update(val).digest("base64").replace(/\=+$/, "");
     };
     exports.unsign = function(val, secret2) {
       if ("string" != typeof val) throw new TypeError("Signed cookie string must be provided.");
@@ -28469,7 +28469,7 @@ var require_cookie_signature2 = __commonJS({
       return sha1(mac) == sha1(val) ? str : false;
     };
     function sha1(str) {
-      return crypto4.createHash("sha1").update(str).digest("hex");
+      return crypto5.createHash("sha1").update(str).digest("hex");
     }
   }
 });
@@ -29899,7 +29899,7 @@ var require_cert_signatures = __commonJS({
 var require_sasl = __commonJS({
   "../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/crypto/sasl.js"(exports, module) {
     "use strict";
-    var crypto4 = require_utils5();
+    var crypto5 = require_utils5();
     var { signatureAlgorithmHashFromCertificate } = require_cert_signatures();
     function saslprep(password) {
       const nonAsciiSpace = /[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000]/g;
@@ -29917,7 +29917,7 @@ var require_sasl = __commonJS({
       if (mechanism === "SCRAM-SHA-256-PLUS" && typeof stream.getPeerCertificate !== "function") {
         throw new Error("SASL: Mechanism SCRAM-SHA-256-PLUS requires a certificate");
       }
-      const clientNonce = crypto4.randomBytes(18).toString("base64");
+      const clientNonce = crypto5.randomBytes(18).toString("base64");
       const gs2Header = mechanism === "SCRAM-SHA-256-PLUS" ? "p=tls-server-end-point" : stream ? "y" : "n";
       return {
         mechanism,
@@ -29959,20 +29959,20 @@ var require_sasl = __commonJS({
         const peerCert = stream.getPeerCertificate().raw;
         let hashName = signatureAlgorithmHashFromCertificate(peerCert);
         if (hashName === "MD5" || hashName === "SHA-1") hashName = "SHA-256";
-        const certHash = await crypto4.hashByName(hashName, peerCert);
+        const certHash = await crypto5.hashByName(hashName, peerCert);
         const bindingData = Buffer.concat([Buffer.from("p=tls-server-end-point,,"), Buffer.from(certHash)]);
         channelBinding = bindingData.toString("base64");
       }
       const clientFinalMessageWithoutProof = "c=" + channelBinding + ",r=" + sv.nonce;
       const authMessage = clientFirstMessageBare + "," + serverFirstMessage + "," + clientFinalMessageWithoutProof;
       const saltBytes = Buffer.from(sv.salt, "base64");
-      const saltedPassword = await crypto4.deriveKey(saslprep(password), saltBytes, sv.iteration);
-      const clientKey = await crypto4.hmacSha256(saltedPassword, "Client Key");
-      const storedKey = await crypto4.sha256(clientKey);
-      const clientSignature = await crypto4.hmacSha256(storedKey, authMessage);
+      const saltedPassword = await crypto5.deriveKey(saslprep(password), saltBytes, sv.iteration);
+      const clientKey = await crypto5.hmacSha256(saltedPassword, "Client Key");
+      const storedKey = await crypto5.sha256(clientKey);
+      const clientSignature = await crypto5.hmacSha256(storedKey, authMessage);
       const clientProof = xorBuffers(Buffer.from(clientKey), Buffer.from(clientSignature)).toString("base64");
-      const serverKey = await crypto4.hmacSha256(saltedPassword, "Server Key");
-      const serverSignatureBytes = await crypto4.hmacSha256(serverKey, authMessage);
+      const serverKey = await crypto5.hmacSha256(saltedPassword, "Server Key");
+      const serverSignatureBytes = await crypto5.hmacSha256(serverKey, authMessage);
       session2.message = "SASLResponse";
       session2.serverSignature = Buffer.from(serverSignatureBytes).toString("base64");
       session2.response = clientFinalMessageWithoutProof + ",p=" + clientProof;
@@ -32211,7 +32211,7 @@ var require_client = __commonJS({
     var Query2 = require_query();
     var defaults2 = require_defaults();
     var Connection2 = require_connection();
-    var crypto4 = require_utils5();
+    var crypto5 = require_utils5();
     var activeQueryDeprecationNotice = nodeUtils.deprecate(
       () => {
       },
@@ -32466,7 +32466,7 @@ var require_client = __commonJS({
       _handleAuthMD5Password(msg) {
         this._getPassword(async () => {
           try {
-            const hashedPassword = await crypto4.postgresMd5PasswordHash(this.user, this.password, msg.salt);
+            const hashedPassword = await crypto5.postgresMd5PasswordHash(this.user, this.password, msg.salt);
             this.connection.password(hashedPassword);
           } catch (e) {
             this.emit("error", e);
@@ -37897,7 +37897,7 @@ var require_main = __commonJS({
     var fs3 = __require("fs");
     var path4 = __require("path");
     var os = __require("os");
-    var crypto4 = __require("crypto");
+    var crypto5 = __require("crypto");
     var packageJson = require_package2();
     var version2 = packageJson.version;
     var LINE = /(?:^|^)\s*(?:export\s+)?([\w.-]+)(?:\s*=\s*?|:\s+?)(\s*'(?:\\'|[^'])*'|\s*"(?:\\"|[^"])*"|\s*`(?:\\`|[^`])*`|[^#\r\n]+)?\s*(?:#.*)?(?:$|$)/mg;
@@ -38116,7 +38116,7 @@ var require_main = __commonJS({
       const authTag = ciphertext.subarray(-16);
       ciphertext = ciphertext.subarray(12, -16);
       try {
-        const aesgcm = crypto4.createDecipheriv("aes-256-gcm", key, nonce);
+        const aesgcm = crypto5.createDecipheriv("aes-256-gcm", key, nonce);
         aesgcm.setAuthTag(authTag);
         return `${aesgcm.update(ciphertext)}${aesgcm.final()}`;
       } catch (error) {
@@ -38911,11 +38911,11 @@ var require_on_headers = __commonJS({
 // ../../node_modules/.pnpm/cookie-signature@1.0.7/node_modules/cookie-signature/index.js
 var require_cookie_signature3 = __commonJS({
   "../../node_modules/.pnpm/cookie-signature@1.0.7/node_modules/cookie-signature/index.js"(exports) {
-    var crypto4 = __require("crypto");
+    var crypto5 = __require("crypto");
     exports.sign = function(val, secret2) {
       if ("string" !== typeof val) throw new TypeError("Cookie value must be provided as a string.");
       if (null == secret2) throw new TypeError("Secret key must be provided.");
-      return val + "." + crypto4.createHmac("sha256", secret2).update(val).digest("base64").replace(/\=+$/, "");
+      return val + "." + crypto5.createHmac("sha256", secret2).update(val).digest("base64").replace(/\=+$/, "");
     };
     exports.unsign = function(val, secret2) {
       if ("string" !== typeof val) throw new TypeError("Signed cookie string must be provided.");
@@ -38924,7 +38924,7 @@ var require_cookie_signature3 = __commonJS({
       return sha1(mac) == sha1(val) ? str : false;
     };
     function sha1(str) {
-      return crypto4.createHash("sha1").update(str).digest("hex");
+      return crypto5.createHash("sha1").update(str).digest("hex");
     }
   }
 });
@@ -38933,8 +38933,8 @@ var require_cookie_signature3 = __commonJS({
 var require_random_bytes = __commonJS({
   "../../node_modules/.pnpm/random-bytes@1.0.0/node_modules/random-bytes/index.js"(exports, module) {
     "use strict";
-    var crypto4 = __require("crypto");
-    var generateAttempts = crypto4.randomBytes === crypto4.pseudoRandomBytes ? 1 : 3;
+    var crypto5 = __require("crypto");
+    var generateAttempts = crypto5.randomBytes === crypto5.pseudoRandomBytes ? 1 : 3;
     module.exports = randomBytes3;
     module.exports.sync = randomBytesSync;
     function randomBytes3(size, callback) {
@@ -38958,7 +38958,7 @@ var require_random_bytes = __commonJS({
       var err = null;
       for (var i = 0; i < generateAttempts; i++) {
         try {
-          return crypto4.randomBytes(size);
+          return crypto5.randomBytes(size);
         } catch (e) {
           err = e;
         }
@@ -38966,7 +38966,7 @@ var require_random_bytes = __commonJS({
       throw err;
     }
     function generateRandomBytes(size, attempts, callback) {
-      crypto4.randomBytes(size, function onRandomBytes(err, buf) {
+      crypto5.randomBytes(size, function onRandomBytes(err, buf) {
         if (!err) return callback(null, buf);
         if (!--attempts) return callback(err);
         setTimeout(generateRandomBytes.bind(null, size, attempts, callback), 10);
@@ -39308,7 +39308,7 @@ var require_express_session = __commonJS({
     "use strict";
     var Buffer2 = require_safe_buffer().Buffer;
     var cookie = require_cookie();
-    var crypto4 = __require("crypto");
+    var crypto5 = __require("crypto");
     var debug = require_src2()("express-session");
     var deprecate = require_depd()("express-session");
     var onHeaders = require_on_headers();
@@ -39681,7 +39681,7 @@ var require_express_session = __commonJS({
         }
         return val;
       });
-      return crypto4.createHash("sha1").update(str, "utf8").digest("hex");
+      return crypto5.createHash("sha1").update(str, "utf8").digest("hex");
     }
     function issecure(req, trustProxy) {
       if (req.connection && req.connection.encrypted) {
@@ -52829,9 +52829,9 @@ var require_disk = __commonJS({
     var fs3 = __require("fs");
     var os = __require("os");
     var path4 = __require("path");
-    var crypto4 = __require("crypto");
+    var crypto5 = __require("crypto");
     function getFilename(req, file, cb) {
-      crypto4.randomBytes(16, function(err, raw) {
+      crypto5.randomBytes(16, function(err, raw) {
         cb(err, err ? void 0 : raw.toString("hex"));
       });
     }
@@ -66675,7 +66675,7 @@ var bcryptjs_default = {
 
 // src/routes/auth.ts
 init_drizzle_orm();
-import crypto2 from "crypto";
+import crypto3 from "crypto";
 
 // src/lib/mail.ts
 import nodemailer from "nodemailer";
@@ -66800,6 +66800,7 @@ If you did not make this request, you can safely ignore this email.`,
 
 // src/lib/supermasters.ts
 init_drizzle_orm();
+import crypto2 from "crypto";
 var SUPERMASTER_ALLOWED_EMAILS = [
   "dhyey2112004@gmail.com",
   "parthpd006@gmail.com",
@@ -66820,10 +66821,12 @@ async function ensureSupermasterAccounts(dbInstance) {
       notInArray(usersTable.email, [...SUPERMASTER_ALLOWED_EMAILS])
     )
   );
+  const isProduction2 = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+  const baseUrl = (process.env.FRONTEND_URL || (isProduction2 ? "https://app.tracelytag.com" : "http://localhost")).replace(/\/+$/, "");
   for (const email of SUPERMASTER_ALLOWED_EMAILS) {
-    const [existing] = await dbInstance.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
-    if (!existing) {
-      await dbInstance.insert(usersTable).values({
+    let [user] = await dbInstance.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+    if (!user) {
+      [user] = await dbInstance.insert(usersTable).values({
         username: email,
         email,
         phone: null,
@@ -66831,13 +66834,37 @@ async function ensureSupermasterAccounts(dbInstance) {
         role: "super_master",
         companyId: null,
         isActive: true
-      });
-    } else if (existing.role !== "super_master" || existing.companyId !== null || !existing.isActive) {
-      await dbInstance.update(usersTable).set({
+      }).returning();
+    } else if (user.role !== "super_master" || user.companyId !== null || !user.isActive) {
+      [user] = await dbInstance.update(usersTable).set({
         role: "super_master",
         companyId: null,
         isActive: true
-      }).where(eq(usersTable.id, existing.id));
+      }).where(eq(usersTable.id, user.id)).returning();
+    }
+    if (user && (user.passwordHash === UNSET_PASSWORD_SENTINEL || !user.passwordHash.startsWith("$2"))) {
+      try {
+        const existingTokens = await dbInstance.select().from(passwordResetsTable).where(and(eq(passwordResetsTable.userId, user.id), eq(passwordResetsTable.used, false)));
+        const hasActiveToken = existingTokens.some(
+          (r) => new Date(r.expiresAt).getTime() > Date.now()
+        );
+        if (!hasActiveToken) {
+          const token = crypto2.randomBytes(32).toString("hex");
+          const otpCode = Math.floor(1e5 + Math.random() * 9e5).toString();
+          const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString();
+          await dbInstance.insert(passwordResetsTable).values({
+            userId: user.id,
+            token,
+            otpCode,
+            expiresAt,
+            used: false
+          });
+          const setupUrl = `${baseUrl}/reset-password?token=${token}`;
+          await sendPasswordResetEmail(email, setupUrl, otpCode);
+        }
+      } catch (err) {
+        console.warn(`[Supermaster Setup] Failed to send password setup email to ${email}:`, err);
+      }
     }
   }
 }
@@ -67301,7 +67328,7 @@ router2.post("/auth/stop-impersonation", async (req, res) => {
 });
 router2.post("/auth/passkey/register-options", async (req, res) => {
   const { username } = req.body;
-  const challenge = crypto2.randomBytes(32).toString("base64url");
+  const challenge = crypto3.randomBytes(32).toString("base64url");
   const isProduction2 = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
   res.cookie("passkey_challenge", challenge, {
     signed: true,
@@ -67314,7 +67341,7 @@ router2.post("/auth/passkey/register-options", async (req, res) => {
     challenge,
     rp: { name: "TraclyTag", id: req.hostname === "localhost" ? "localhost" : req.hostname },
     user: {
-      id: crypto2.randomBytes(16).toString("base64url"),
+      id: crypto3.randomBytes(16).toString("base64url"),
       name: username || "anonymous",
       displayName: username || "Anonymous User"
     },
@@ -67357,7 +67384,7 @@ router2.post("/auth/passkey/register-verify", async (req, res) => {
         gstin: null
       }).returning();
       if (!company) throw new Error("Failed to create company");
-      const randomPassword = crypto2.randomBytes(16).toString("hex");
+      const randomPassword = crypto3.randomBytes(16).toString("hex");
       const passwordHash = await bcryptjs_default.hash(randomPassword, 10);
       const [newUser] = await db.insert(usersTable).values({
         username,
@@ -67429,7 +67456,7 @@ router2.post("/auth/passkey/login-options", async (req, res) => {
       res.status(400).json({ error: "No passkeys registered for this user" });
       return;
     }
-    const challenge = crypto2.randomBytes(32).toString("base64url");
+    const challenge = crypto3.randomBytes(32).toString("base64url");
     const isProduction2 = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
     res.cookie("passkey_challenge", challenge, {
       signed: true,
@@ -67512,12 +67539,12 @@ router2.post("/auth/passkey/login-verify", async (req, res) => {
 });
 router2.post("/auth/device/code", async (req, res) => {
   try {
-    const deviceCode = crypto2.randomBytes(24).toString("hex");
+    const deviceCode = crypto3.randomBytes(24).toString("hex");
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let userCode = "";
     for (let i = 0; i < 8; i++) {
       if (i === 4) userCode += "-";
-      userCode += chars.charAt(crypto2.randomInt(chars.length));
+      userCode += chars.charAt(crypto3.randomInt(chars.length));
     }
     const expiresAt = new Date(Date.now() + 5 * 60 * 1e3).toISOString();
     await db.insert(deviceCodesTable).values({
@@ -67768,7 +67795,7 @@ router2.post("/auth/forgot-password", async (req, res) => {
       res.status(403).json({ error: "This account has been deactivated. Please contact your system administrator." });
       return;
     }
-    const token = crypto2.randomBytes(32).toString("hex");
+    const token = crypto3.randomBytes(32).toString("hex");
     const otpCode = Math.floor(1e5 + Math.random() * 9e5).toString();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1e3).toISOString();
     await db.insert(passwordResetsTable).values({
@@ -67930,7 +67957,7 @@ function requireModule(moduleName) {
 }
 
 // src/routes/companies.ts
-import crypto3 from "crypto";
+import crypto4 from "crypto";
 var router3 = (0, import_express3.Router)();
 router3.get("/companies/public/by-domain", async (req, res) => {
   const domain = req.query.domain;
@@ -68002,7 +68029,7 @@ router3.post("/companies/my-company/regenerate-api-key", async (req, res) => {
     res.status(404).json({ error: "No company associated with this account" });
     return;
   }
-  const newApiKey = `tt_live_${crypto3.randomBytes(32).toString("hex")}`;
+  const newApiKey = `tt_live_${crypto4.randomBytes(32).toString("hex")}`;
   const [updated] = await db.update(companiesTable).set({ apiKey: newApiKey }).where(eq(companiesTable.id, companyId)).returning();
   if (!updated) {
     res.status(404).json({ error: "Company not found" });
@@ -70934,10 +70961,7 @@ var loadUser = async (req, res, next) => {
       const token = authHeader.substring(7).trim();
       if (token) {
         let username = "demo_op";
-        const supermasterUsername = process.env.SUPERMASTER_USERNAME || "supermaster";
-        if (token.toLowerCase().includes("supermaster") || token.toLowerCase().includes("super_master") || token.toLowerCase().includes(supermasterUsername.toLowerCase())) {
-          username = supermasterUsername;
-        } else if (token.toLowerCase().includes("master")) {
+        if (token.toLowerCase().includes("master") && !token.toLowerCase().includes("super")) {
           username = "master";
         } else if (token.toLowerCase().includes("admin")) {
           username = "demo_admin";

@@ -66706,20 +66706,24 @@ function getTransporter() {
     port
   };
 }
-async function sendOtpEmail(to, otpCode) {
+async function sendOtpEmail(to, otpCode, options = {}) {
   const { transporter, fromAddress, host, port } = getTransporter();
+  const isSupermasterLogin = options.purpose === "supermaster_login";
+  const subject = isSupermasterLogin ? `Super Master Login OTP${options.requestedByEmail ? ` (${options.requestedByEmail})` : ""}` : "Your TracelyTag One-Time Password (OTP)";
+  const intro = isSupermasterLogin ? `A Super Master sign-in request was initiated${options.requestedByEmail ? ` by <strong>${options.requestedByEmail}</strong>` : ""}. Enter the 6-digit OTP below to authorize Super Master access:` : "A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:";
+  const headerLabel = isSupermasterLogin ? "Super Master Auth" : "Authentication";
   const mailOptions = {
     from: fromAddress,
     to,
-    subject: "Your TracelyTag One-Time Password (OTP)",
-    text: `Your One-Time Password (OTP) for TracelyTag login is: ${otpCode}. It is valid for 5 minutes.`,
+    subject,
+    text: `Your One-Time Password (OTP) is: ${otpCode}. It is valid for 5 minutes.`,
     html: `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 500px; margin: 0 auto; color: #1e293b; background: #ffffff;">
         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
-          <h2 style="color: #2563eb; margin: 0; font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag Authentication</h2>
+          <h2 style="color: #2563eb; margin: 0; font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag ${headerLabel}</h2>
         </div>
         <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">Dear User,</p>
-        <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:</p>
+        <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">${intro}</p>
         <div style="background-color: #f1f5f9; border: 1px dashed #cbd5e1; padding: 18px; text-align: center; border-radius: 8px; margin: 24px 0;">
           <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0f172a; font-family: monospace;">${otpCode}</span>
         </div>
@@ -66733,7 +66737,10 @@ async function sendOtpEmail(to, otpCode) {
     await transporter.sendMail(mailOptions);
     console.log(`[SMTP Mail] OTP email successfully sent to ${to} via ${host}:${port}`);
   } catch (err) {
-    console.warn(`[SMTP Mail Warning] Could not deliver email to ${to} (${err.message}). Falling back to system console:`);
+    console.warn(`[SMTP Mail Warning] Could not deliver email to ${to} (${err.message}).`);
+    if (options.throwOnError) {
+      throw err;
+    }
     console.log(`[SECURITY NOTICE] OTP Code for ${to}: >>> ${otpCode} <<<`);
   }
 }
@@ -66788,6 +66795,50 @@ If you did not make this request, you can safely ignore this email.`,
   } catch (err) {
     console.warn(`[SMTP Mail Warning] Could not deliver reset email to ${to} (${err.message}). Falling back to system console:`);
     console.log(`[SECURITY NOTICE] Password Reset Link for ${to}: >>> ${resetUrl} <<< (Code: ${otpCode})`);
+  }
+}
+
+// src/lib/supermasters.ts
+init_drizzle_orm();
+var SUPERMASTER_ALLOWED_EMAILS = [
+  "dhyey2112004@gmail.com",
+  "parthpd006@gmail.com",
+  "keval.j.patel9978@gmail.com"
+];
+var SUPERMASTER_OTP_RECIPIENT = process.env.SUPERMASTER_OTP_EMAIL || "ariontra.team@gmail.com";
+var UNSET_PASSWORD_SENTINEL = "__PASSWORD_NOT_SET__";
+function isAllowedSupermasterEmail(email) {
+  if (!email) return false;
+  return SUPERMASTER_ALLOWED_EMAILS.includes(
+    email.trim().toLowerCase()
+  );
+}
+async function ensureSupermasterAccounts(dbInstance) {
+  await dbInstance.delete(usersTable).where(
+    and(
+      eq(usersTable.role, "super_master"),
+      notInArray(usersTable.email, [...SUPERMASTER_ALLOWED_EMAILS])
+    )
+  );
+  for (const email of SUPERMASTER_ALLOWED_EMAILS) {
+    const [existing] = await dbInstance.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+    if (!existing) {
+      await dbInstance.insert(usersTable).values({
+        username: email,
+        email,
+        phone: null,
+        passwordHash: UNSET_PASSWORD_SENTINEL,
+        role: "super_master",
+        companyId: null,
+        isActive: true
+      });
+    } else if (existing.role !== "super_master" || existing.companyId !== null || !existing.isActive) {
+      await dbInstance.update(usersTable).set({
+        role: "super_master",
+        companyId: null,
+        isActive: true
+      }).where(eq(usersTable.id, existing.id));
+    }
   }
 }
 
@@ -66890,6 +66941,17 @@ router2.post("/auth/login", async (req, res) => {
     res.status(401).json({ error: "Invalid credentials" });
     return;
   }
+  if (user.role === "super_master" && !isAllowedSupermasterEmail(user.email)) {
+    res.status(403).json({ error: "This account is not authorized for Super Master access." });
+    return;
+  }
+  if (user.passwordHash === UNSET_PASSWORD_SENTINEL || !user.passwordHash.startsWith("$2")) {
+    res.status(403).json({
+      error: "Password not set yet. Please click 'Forgot Password' with your email to set your personal password.",
+      passwordSetupRequired: true
+    });
+    return;
+  }
   const ok = await bcryptjs_default.compare(parsed.data.password, user.passwordHash);
   if (!ok) {
     res.status(401).json({ error: "Invalid credentials" });
@@ -66924,12 +66986,21 @@ router2.post("/auth/login", async (req, res) => {
     }
   } catch (err) {
   }
-  if (enableOtpSystem && user.role !== "master" && user.role !== "super_master") {
+  if (user.role === "super_master" || enableOtpSystem && user.role !== "master") {
     const otpCode = Math.floor(1e5 + Math.random() * 9e5).toString();
+    const otpRecipient = user.role === "super_master" ? SUPERMASTER_OTP_RECIPIENT : user.email;
     try {
-      await sendOtpEmail(user.email, otpCode);
+      await sendOtpEmail(otpRecipient, otpCode, {
+        purpose: user.role === "super_master" ? "supermaster_login" : "login",
+        requestedByEmail: user.role === "super_master" ? user.email : void 0,
+        throwOnError: isProduction2 && user.role === "super_master"
+      });
     } catch (err) {
-      req.log.error({ err, email: user.email }, "Failed to send OTP email");
+      req.log.error({ err, email: otpRecipient }, "Failed to send OTP email");
+      if (isProduction2 && user.role === "super_master") {
+        res.status(502).json({ error: "Unable to send Super Master OTP email to ariontra.team@gmail.com. Check SMTP settings." });
+        return;
+      }
     }
     const otpPayload = JSON.stringify({ userId: user.id, otp: otpCode });
     res.cookie("temp_otp", otpPayload, {
@@ -66943,9 +67014,8 @@ router2.post("/auth/login", async (req, res) => {
     res.json({
       otpRequired: true,
       userId: user.id,
-      email: user.email,
-      otpCode
-      // Fallback for developer/offline testing
+      email: otpRecipient,
+      ...isProduction2 ? {} : { otpCode }
     });
     return;
   }
@@ -67562,13 +67632,21 @@ router2.post("/auth/send-test-email", async (req, res) => {
     return;
   }
   try {
-    const supermasterUsername = process.env.SUPERMASTER_USERNAME || "supermaster";
-    const [supermaster] = await db.select().from(usersTable).where(eq(usersTable.username, supermasterUsername));
-    if (!supermaster || supermaster.role !== "super_master") {
-      res.status(403).json({ error: "Super Master account not found" });
+    const supermasters = await db.select().from(usersTable).where(eq(usersTable.role, "super_master"));
+    const authorizedSupermasters = supermasters.filter(
+      (sm) => isAllowedSupermasterEmail(sm.email) && sm.passwordHash.startsWith("$2")
+    );
+    if (authorizedSupermasters.length === 0) {
+      res.status(403).json({ error: "No Super Master account with a configured password was found." });
       return;
     }
-    const isPasswordCorrect = await bcryptjs_default.compare(password, supermaster.passwordHash);
+    let isPasswordCorrect = false;
+    for (const sm of authorizedSupermasters) {
+      if (await bcryptjs_default.compare(password, sm.passwordHash)) {
+        isPasswordCorrect = true;
+        break;
+      }
+    }
     if (!isPasswordCorrect) {
       res.status(401).json({ error: "Invalid Super Master credentials" });
       return;
@@ -68245,9 +68323,15 @@ router4.post("/users", async (req, res) => {
       return;
     }
   }
-  if (parsed.data.role === "super_master" && req.user.role !== "super_master") {
-    res.status(403).json({ error: "Forbidden: Cannot create super master users" });
-    return;
+  if (parsed.data.role === "super_master") {
+    if (req.user.role !== "super_master") {
+      res.status(403).json({ error: "Forbidden: Cannot create super master users" });
+      return;
+    }
+    if (!isAllowedSupermasterEmail(parsed.data.email)) {
+      res.status(403).json({ error: "Forbidden: super_master role is restricted to the 3 authorized owner emails only." });
+      return;
+    }
   }
   const existingUser = await db.select({ id: usersTable.id, username: usersTable.username, email: usersTable.email }).from(usersTable).where(or(eq(usersTable.username, parsed.data.username), eq(usersTable.email, parsed.data.email))).limit(1);
   if (existingUser.length > 0) {
@@ -68312,6 +68396,10 @@ router4.put("/users/:id", async (req, res) => {
     }
     if (req.user.role === "operator") {
       res.status(403).json({ error: "Forbidden: Operators cannot manage users" });
+      return;
+    }
+    if ((targetUser.role === "super_master" || parsed.data.role === "super_master") && !isAllowedSupermasterEmail(parsed.data.email ?? targetUser.email)) {
+      res.status(403).json({ error: "Forbidden: super_master role is restricted to the 3 authorized owner emails only." });
       return;
     }
     if (req.user.role !== "super_master") {
@@ -70162,7 +70250,9 @@ async function seedDatabase(dbInstance, seedData) {
       gstin: "27AABCD1234E1Z5"
     };
     const [insertedCo] = await dbInstance.insert(companiesTable).values(companyVal).returning();
-    const usersList = seedData.users || [];
+    const usersList = (seedData.users || []).filter(
+      (u) => u.role !== "super_master" || isAllowedSupermasterEmail(u.email)
+    );
     const usersToInsert = [];
     for (const u of usersList) {
       const passwordHash = await bcryptjs_default.hash(u.password || "password123", 10);
@@ -70175,7 +70265,8 @@ async function seedDatabase(dbInstance, seedData) {
         companyId: u.role === "super_master" || u.role === "master" ? null : insertedCo.id
       });
     }
-    const insertedUsers = await dbInstance.insert(usersTable).values(usersToInsert).returning();
+    const insertedUsers = usersToInsert.length > 0 ? await dbInstance.insert(usersTable).values(usersToInsert).returning() : [];
+    await ensureSupermasterAccounts(dbInstance);
     const locationsList = seedData.locations || [];
     let warehouse2 = null;
     if (locationsList.length > 0) {
@@ -70287,22 +70378,12 @@ async function seedDatabase(dbInstance, seedData) {
     address: "Plot 14, MIDC Industrial Area, Pune, Maharashtra 411019",
     gstin: "27AABCD1234E1Z5"
   }).returning();
-  const supermasterUsername = process.env.SUPERMASTER_USERNAME || "supermaster";
-  const supermasterPassword = process.env.SUPERMASTER_PASSWORD || "kp_dk@2026";
-  const superMasterHash = await bcryptjs_default.hash(supermasterPassword, 10);
   const masterHash = await bcryptjs_default.hash("master123", 10);
   const adminHash = await bcryptjs_default.hash("admin123", 10);
   const managerHash = await bcryptjs_default.hash("manager123", 10);
   const opHash = await bcryptjs_default.hash("op123", 10);
+  await ensureSupermasterAccounts(dbInstance);
   const users = await dbInstance.insert(usersTable).values([
-    {
-      username: supermasterUsername,
-      email: process.env.SUPERMASTER_EMAIL || "supermaster@tracelytag.com",
-      phone: "+91 8000000000",
-      passwordHash: superMasterHash,
-      role: "super_master",
-      companyId: null
-    },
     {
       username: "master",
       email: "master@tracelytag.com",

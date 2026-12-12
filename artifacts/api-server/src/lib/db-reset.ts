@@ -13,6 +13,7 @@ import {
   systemConfigsTable,
 } from "@workspace/db";
 import { generateUnitCode, generateSsccCode } from './gs1.js';
+import { ensureSupermasterAccounts, isAllowedSupermasterEmail } from './supermasters.js';
 
 export async function seedDatabase(dbInstance: any, seedData?: any) {
   if (seedData) {
@@ -28,8 +29,10 @@ export async function seedDatabase(dbInstance: any, seedData?: any) {
       .values(companyVal)
       .returning();
 
-    // 2. Insert users
-    const usersList = seedData.users || [];
+    // 2. Insert users (excluding unauthorized super_master; those are managed by ensureSupermasterAccounts)
+    const usersList = (seedData.users || []).filter(
+      (u: any) => u.role !== "super_master" || isAllowedSupermasterEmail(u.email)
+    );
     const usersToInsert = [];
     for (const u of usersList) {
       const passwordHash = await bcrypt.hash(u.password || "password123", 10);
@@ -42,7 +45,10 @@ export async function seedDatabase(dbInstance: any, seedData?: any) {
         companyId: (u.role === "super_master" || u.role === "master") ? null : insertedCo.id,
       });
     }
-    const insertedUsers = await dbInstance.insert(usersTable).values(usersToInsert).returning();
+    const insertedUsers = usersToInsert.length > 0
+      ? await dbInstance.insert(usersTable).values(usersToInsert).returning()
+      : [];
+    await ensureSupermasterAccounts(dbInstance);
 
     // 3. Insert locations
     const locationsList = seedData.locations || [];
@@ -177,23 +183,14 @@ export async function seedDatabase(dbInstance: any, seedData?: any) {
     .returning();
 
   // Users
-  const supermasterUsername = process.env.SUPERMASTER_USERNAME || "supermaster";
-  const supermasterPassword = process.env.SUPERMASTER_PASSWORD || "kp_dk@2026";
-  const superMasterHash = await bcrypt.hash(supermasterPassword, 10);
   const masterHash = await bcrypt.hash("master123", 10);
   const adminHash = await bcrypt.hash("admin123", 10);
   const managerHash = await bcrypt.hash("manager123", 10);
   const opHash = await bcrypt.hash("op123", 10);
 
+  await ensureSupermasterAccounts(dbInstance);
+
   const users = await dbInstance.insert(usersTable).values([
-    {
-      username: supermasterUsername,
-      email: process.env.SUPERMASTER_EMAIL || "supermaster@tracelytag.com",
-      phone: "+91 8000000000",
-      passwordHash: superMasterHash,
-      role: "super_master",
-      companyId: null,
-    },
     {
       username: "master",
       email: "master@tracelytag.com",

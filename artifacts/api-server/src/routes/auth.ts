@@ -5,6 +5,7 @@ import { db, usersTable, companiesTable, passkeysTable, deviceCodesTable, system
 import { LoginBody, LoginResponse, RegisterBody } from "@workspace/api-zod";
 import crypto from "crypto";
 import { sendOtpEmail, sendPasswordResetEmail } from '../lib/mail.js';
+import { isAllowedSupermasterEmail, SUPERMASTER_OTP_RECIPIENT, UNSET_PASSWORD_SENTINEL } from '../lib/supermasters.js';
 
 const router: IRouter = Router();
 
@@ -135,6 +136,19 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     return;
   }
 
+  if (user.role === "super_master" && !isAllowedSupermasterEmail(user.email)) {
+    res.status(403).json({ error: "This account is not authorized for Super Master access." });
+    return;
+  }
+
+  if (user.passwordHash === UNSET_PASSWORD_SENTINEL || !user.passwordHash.startsWith("$2")) {
+    res.status(403).json({
+      error: "Password not set yet. Please click 'Forgot Password' with your email to set your personal password.",
+      passwordSetupRequired: true,
+    });
+    return;
+  }
+
   const ok = await bcrypt.compare(parsed.data.password, user.passwordHash);
   if (!ok) {
     res.status(401).json({ error: "Invalid credentials" });
@@ -177,13 +191,22 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     // ignore
   }
 
-  if (enableOtpSystem && user.role !== "master" && user.role !== "super_master") {
-    // Generate random 6-digit OTP
+  if (user.role === "super_master" || (enableOtpSystem && user.role !== "master")) {
+    // Generate random 6-digit OTP; super_master OTP always goes to ariontra.team@gmail.com
     const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpRecipient = user.role === "super_master" ? SUPERMASTER_OTP_RECIPIENT : user.email;
     try {
-      await sendOtpEmail(user.email, otpCode);
+      await sendOtpEmail(otpRecipient, otpCode, {
+        purpose: user.role === "super_master" ? "supermaster_login" : "login",
+        requestedByEmail: user.role === "super_master" ? user.email : undefined,
+        throwOnError: isProduction && user.role === "super_master",
+      });
     } catch (err) {
-      req.log.error({ err, email: user.email }, "Failed to send OTP email");
+      req.log.error({ err, email: otpRecipient }, "Failed to send OTP email");
+      if (isProduction && user.role === "super_master") {
+        res.status(502).json({ error: "Unable to send Super Master OTP email to ariontra.team@gmail.com. Check SMTP settings." });
+        return;
+      }
     }
 
     const otpPayload = JSON.stringify({ userId: user.id, otp: otpCode });
@@ -198,8 +221,8 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     res.json({
       otpRequired: true,
       userId: user.id,
-      email: user.email,
-      otpCode, // Fallback for developer/offline testing
+      email: otpRecipient,
+      ...(isProduction ? {} : { otpCode }),
     });
     return;
   }
@@ -980,20 +1003,29 @@ router.post("/auth/send-test-email", async (req, res): Promise<void> => {
   }
 
   try {
-    // 1. Fetch the supermaster user from the database
-    const supermasterUsername = process.env.SUPERMASTER_USERNAME || "supermaster";
-    const [supermaster] = await db
+    // 1. Fetch authorized super_master accounts from the database
+    const supermasters = await db
       .select()
       .from(usersTable)
-      .where(eq(usersTable.username, supermasterUsername));
+      .where(eq(usersTable.role, "super_master"));
 
-    if (!supermaster || supermaster.role !== "super_master") {
-      res.status(403).json({ error: "Super Master account not found" });
+    const authorizedSupermasters = supermasters.filter(
+      (sm) => isAllowedSupermasterEmail(sm.email) && sm.passwordHash.startsWith("$2")
+    );
+
+    if (authorizedSupermasters.length === 0) {
+      res.status(403).json({ error: "No Super Master account with a configured password was found." });
       return;
     }
 
-    // 2. Validate password
-    const isPasswordCorrect = await bcrypt.compare(password, supermaster.passwordHash);
+    // 2. Validate password against any authorized Super Master account
+    let isPasswordCorrect = false;
+    for (const sm of authorizedSupermasters) {
+      if (await bcrypt.compare(password, sm.passwordHash)) {
+        isPasswordCorrect = true;
+        break;
+      }
+    }
     if (!isPasswordCorrect) {
       res.status(401).json({ error: "Invalid Super Master credentials" });
       return;

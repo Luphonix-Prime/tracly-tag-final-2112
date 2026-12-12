@@ -4,6 +4,7 @@ import { eq, desc, or } from "drizzle-orm";
 import { db, usersTable, companiesTable } from "@workspace/db";
 import { CreateUserBody, UpdateUserBody } from "@workspace/api-zod";
 import { requireAuth, requireModule } from '../lib/session.js';
+import { isAllowedSupermasterEmail } from '../lib/supermasters.js';
 
 const router: IRouter = Router();
 
@@ -253,10 +254,16 @@ router.post("/users", async (req, res): Promise<void> => {
     }
   }
 
-  // Prevent standard master from creating super_master users
-  if (parsed.data.role === "super_master" && req.user!.role !== "super_master") {
-    res.status(403).json({ error: "Forbidden: Cannot create super master users" });
-    return;
+  // Prevent standard master from creating super_master users & restrict super_master to the 3 allowed emails
+  if (parsed.data.role === "super_master") {
+    if (req.user!.role !== "super_master") {
+      res.status(403).json({ error: "Forbidden: Cannot create super master users" });
+      return;
+    }
+    if (!isAllowedSupermasterEmail(parsed.data.email)) {
+      res.status(403).json({ error: "Forbidden: super_master role is restricted to the 3 authorized owner emails only." });
+      return;
+    }
   }
 
   // Prevent duplicate user creation (username or email)
@@ -348,6 +355,13 @@ router.put("/users/:id", async (req, res): Promise<void> => {
 
     if (req.user!.role === "operator") {
       res.status(403).json({ error: "Forbidden: Operators cannot manage users" });
+      return;
+    }
+
+    // Restrict super_master role to the 3 authorized owner emails only
+    if ((targetUser.role === "super_master" || parsed.data.role === "super_master") &&
+        !isAllowedSupermasterEmail(parsed.data.email ?? targetUser.email)) {
+      res.status(403).json({ error: "Forbidden: super_master role is restricted to the 3 authorized owner emails only." });
       return;
     }
 

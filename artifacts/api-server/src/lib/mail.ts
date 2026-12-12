@@ -33,21 +33,36 @@ function getTransporter() {
   };
 }
 
-export async function sendOtpEmail(to: string, otpCode: string): Promise<void> {
+export interface SendOtpOptions {
+  purpose?: "login" | "supermaster_login";
+  requestedByEmail?: string;
+  throwOnError?: boolean;
+}
+
+export async function sendOtpEmail(to: string, otpCode: string, options: SendOtpOptions = {}): Promise<void> {
   const { transporter, fromAddress, host, port } = getTransporter();
+  const isSupermasterLogin = options.purpose === "supermaster_login";
+
+  const subject = isSupermasterLogin
+    ? `Super Master Login OTP${options.requestedByEmail ? ` (${options.requestedByEmail})` : ""}`
+    : "Your TracelyTag One-Time Password (OTP)";
+  const intro = isSupermasterLogin
+    ? `A Super Master sign-in request was initiated${options.requestedByEmail ? ` by <strong>${options.requestedByEmail}</strong>` : ""}. Enter the 6-digit OTP below to authorize Super Master access:`
+    : "A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:";
+  const headerLabel = isSupermasterLogin ? "Super Master Auth" : "Authentication";
 
   const mailOptions = {
     from: fromAddress,
     to,
-    subject: "Your TracelyTag One-Time Password (OTP)",
-    text: `Your One-Time Password (OTP) for TracelyTag login is: ${otpCode}. It is valid for 5 minutes.`,
+    subject,
+    text: `Your One-Time Password (OTP) is: ${otpCode}. It is valid for 5 minutes.`,
     html: `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 500px; margin: 0 auto; color: #1e293b; background: #ffffff;">
         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
-          <h2 style="color: #2563eb; margin: 0; font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag Authentication</h2>
+          <h2 style="color: #2563eb; margin: 0; font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag ${headerLabel}</h2>
         </div>
         <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">Dear User,</p>
-        <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:</p>
+        <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 12px 0;">${intro}</p>
         <div style="background-color: #f1f5f9; border: 1px dashed #cbd5e1; padding: 18px; text-align: center; border-radius: 8px; margin: 24px 0;">
           <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0f172a; font-family: monospace;">${otpCode}</span>
         </div>
@@ -62,7 +77,10 @@ export async function sendOtpEmail(to: string, otpCode: string): Promise<void> {
     await transporter.sendMail(mailOptions);
     console.log(`[SMTP Mail] OTP email successfully sent to ${to} via ${host}:${port}`);
   } catch (err: any) {
-    console.warn(`[SMTP Mail Warning] Could not deliver email to ${to} (${err.message}). Falling back to system console:`);
+    console.warn(`[SMTP Mail Warning] Could not deliver email to ${to} (${err.message}).`);
+    if (options.throwOnError) {
+      throw err;
+    }
     console.log(`[SECURITY NOTICE] OTP Code for ${to}: >>> ${otpCode} <<<`);
   }
 }

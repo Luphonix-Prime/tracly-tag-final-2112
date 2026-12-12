@@ -32,7 +32,6 @@ export const DEFAULT_SEED_DATA = {
     gstin: "27AABCD1234E1Z5"
   },
   users: [
-    { username: "supermaster", email: "supermaster@tracelytag.com", phone: "+91 8000000000", password: "super123", role: "super_master" },
     { username: "master", email: "master@tracelytag.com", phone: "+91 9000000000", password: "master123", role: "master" },
     { username: "demo_admin", email: "admin@demopharma.in", phone: "+91 9111111111", password: "admin123", role: "admin" },
     { username: "demo_manager", email: "manager@demopharma.in", phone: "+91 9155555555", password: "manager123", role: "client_admin" },

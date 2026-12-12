@@ -2,6 +2,7 @@ import { db, usersTable } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { seedDatabase } from "./db-reset.js";
+import { ensureSupermasterAccounts } from "./supermasters.js";
 import { logger } from "./logger.js";
 import path from "path";
 import fs from "fs";
@@ -53,6 +54,9 @@ export async function bootstrapDatabase(): Promise<void> {
         "created_at" text NOT NULL
       );
     `);
+
+    // Always enforce the 3 authorized supermaster accounts & remove legacy supermaster
+    await ensureSupermasterAccounts(db);
 
     // Check if initial users exist
     const [result] = await db.select({ count: sql<number>`count(*)` }).from(usersTable);

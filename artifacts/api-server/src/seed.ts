@@ -1,8 +1,11 @@
 import { db, usersTable } from "@workspace/db";
 import { seedDatabase } from './lib/db-reset.js';
+import { ensureSupermasterAccounts } from './lib/supermasters.js';
 
 async function main() {
   console.log("Seeding TraclyTag database…");
+
+  await ensureSupermasterAccounts(db);
 
   const existing = await db.select().from(usersTable);
   if (existing.length > 0) {

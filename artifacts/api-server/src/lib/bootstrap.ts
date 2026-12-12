@@ -19,9 +19,13 @@ export async function bootstrapDatabase(): Promise<void> {
     const migrationsFolder = candidates.find((p) => fs.existsSync(p));
 
     if (migrationsFolder) {
-      logger.info({ migrationsFolder }, "Applying pending database migrations...");
-      await migrate(db, { migrationsFolder });
-      logger.info("Database migrations applied successfully.");
+      try {
+        logger.info({ migrationsFolder }, "Applying pending database migrations...");
+        await migrate(db, { migrationsFolder });
+        logger.info("Database migrations applied successfully.");
+      } catch (migErr: any) {
+        logger.warn({ err: migErr?.message || migErr }, "Migration notice (continuing bootstrap)");
+      }
     }
 
     // Ensure password_resets table exists

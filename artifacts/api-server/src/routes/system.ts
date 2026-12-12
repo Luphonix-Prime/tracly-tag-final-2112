@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { requireAuth, requireRole } from '../lib/session.js';
+import { getTransporter } from '../lib/mail.js';
 import { resetAndSeedDatabase } from '../lib/db-reset.js';
 import { systemConfigsTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
@@ -247,34 +248,21 @@ router.get("/system/info", async (req, res): Promise<void> => {
 });
 
 router.get("/system/smtp-status", async (req, res): Promise<void> => {
-  const host = process.env.SMTP_HOST || "smtp.gmail.com";
-  const port = parseInt(process.env.SMTP_PORT || "587", 10);
-  const secure = process.env.SMTP_SECURE === "true";
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
+  const { transporter, hasValidAuth, host, port, user } = getTransporter();
 
-  if (!user || !pass) {
+  if (!hasValidAuth) {
     res.json({
       configured: false,
       status: "unconfigured",
       host,
       port,
       user: user || null,
-      message: "SMTP user/password missing in environment variables",
+      message: "SMTP_USER/GMAIL_USER or SMTP_PASS/GMAIL_APP_PASSWORD missing in environment variables",
     });
     return;
   }
 
   try {
-    const nodemailer = await import("nodemailer");
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure,
-      auth: { user, pass },
-      connectionTimeout: 5000,
-    });
-
     await transporter.verify();
     res.json({
       configured: true,

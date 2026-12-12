@@ -1,11 +1,15 @@
 import nodemailer from "nodemailer";
 
-function getTransporter() {
-  const host = process.env.SMTP_HOST || (process.env.NODE_ENV === "production" ? "mailpit" : "localhost");
-  const port = parseInt(process.env.SMTP_PORT || "1025", 10);
-  const secure = process.env.SMTP_SECURE === "true";
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
+export function getTransporter() {
+  const user = (process.env.SMTP_USER || process.env.GMAIL_USER || "").trim();
+  const pass = (process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
+  const defaultHost = user && pass ? "smtp.gmail.com" : (process.env.NODE_ENV === "production" ? "mailpit" : "localhost");
+  const host = (process.env.SMTP_HOST || defaultHost).trim();
+  const defaultPort = host === "smtp.gmail.com" ? "587" : "1025";
+  const port = parseInt(process.env.SMTP_PORT || defaultPort, 10);
+  const secure = process.env.SMTP_SECURE !== undefined
+    ? process.env.SMTP_SECURE === "true"
+    : port === 465;
 
   const hasValidAuth = !!user && !!pass && !user.startsWith("your-") && !pass.startsWith("your-");
 
@@ -30,7 +34,23 @@ function getTransporter() {
     hasValidAuth,
     host,
     port,
+    secure,
+    user,
   };
+}
+
+export async function verifySmtpStartup(): Promise<void> {
+  const { transporter, hasValidAuth, host, port, secure, user } = getTransporter();
+  if (!hasValidAuth) {
+    console.warn(`[SMTP Startup] SMTP_USER/GMAIL_USER or SMTP_PASS/GMAIL_APP_PASSWORD is missing (host=${host}:${port}). Real email delivery will be disabled until configured.`);
+    return;
+  }
+  try {
+    await transporter.verify();
+    console.log(`[SMTP Startup] Verified SMTP connection to ${host}:${port} (secure=${secure}, user=${user}).`);
+  } catch (err: any) {
+    console.warn(`[SMTP Startup] SMTP verification failed for ${host}:${port} (secure=${secure}, user=${user}, code=${err.code || "ERR"}): ${err.message}`);
+  }
 }
 
 export interface SendOtpOptions {
@@ -74,10 +94,11 @@ export async function sendOtpEmail(to: string, otpCode: string, options: SendOtp
   };
 
   try {
+    await transporter.verify();
     await transporter.sendMail(mailOptions);
     console.log(`[SMTP Mail] OTP email successfully sent to ${to} via ${host}:${port}`);
   } catch (err: any) {
-    console.warn(`[SMTP Mail Warning] Could not deliver email to ${to} (${err.message}).`);
+    console.warn(`[SMTP Mail Warning] Could not deliver email to ${to} via ${host}:${port} (code=${err.code || "ERR"}): ${err.message}`);
     if (options.throwOnError) {
       throw err;
     }
@@ -131,10 +152,11 @@ export async function sendPasswordResetEmail(
   };
 
   try {
+    await transporter.verify();
     await transporter.sendMail(mailOptions);
     console.log(`[SMTP Mail] Password reset email successfully sent to ${to} via ${host}:${port}`);
   } catch (err: any) {
-    console.warn(`[SMTP Mail Warning] Could not deliver reset email to ${to} (${err.message}).`);
+    console.warn(`[SMTP Mail Warning] Could not deliver reset email to ${to} via ${host}:${port} (code=${err.code || "ERR"}): ${err.message}`);
     if (options.throwOnError) {
       throw err;
     }

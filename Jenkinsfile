@@ -18,6 +18,10 @@ pipeline {
         booleanParam(name: 'PURGE_AND_RESET_ALL', defaultValue: false, description: 'Wipe all existing K8s pods, PVCs, old Docker images and build caches before deploying')
         booleanParam(name: 'SEED_DEFAULT_USERS', defaultValue: true, description: 'Automatically seed default users (supermaster, master, demo_admin) so login works immediately')
         booleanParam(name: 'NO_CACHE', defaultValue: true, description: 'Build Docker images with --no-cache to guarantee fresh code')
+        string(name: 'SMTP_HOST', defaultValue: 'smtp.gmail.com', description: 'SMTP server host (e.g. smtp.gmail.com)')
+        string(name: 'SMTP_PORT', defaultValue: '587', description: 'SMTP server port (587 for STARTTLS)')
+        string(name: 'SMTP_USER', defaultValue: 'ariontra.team@gmail.com', description: 'SMTP sender email address')
+        password(name: 'SMTP_PASS', defaultValue: '', description: 'Gmail 16-char App Password (leave empty if using Jenkins credential smtp-credentials)')
     }
 
     environment {
@@ -262,27 +266,40 @@ pipeline {
             steps {
                 script {
                     echo "[*] Step 1: Applying Namespace and ConfigMaps/Secrets..."
-                    sh '''
-                        kubectl apply -f "${K8S_DIR}/00-namespace.yaml"
-                        kubectl apply -f "${K8S_DIR}/01-configmap-secrets.yaml"
-                    '''
+                    sh """
+                        kubectl apply -f "${env.K8S_DIR}/00-namespace.yaml"
+                        kubectl apply -f "${env.K8S_DIR}/01-configmap-secrets.yaml"
+                        kubectl patch configmap tracelytag-config -n "${env.NAMESPACE}" --type=merge \
+                          -p '{"data":{"SMTP_HOST":"${params.SMTP_HOST ?: 'smtp.gmail.com'}","SMTP_PORT":"${params.SMTP_PORT ?: '587'}","SMTP_SECURE":"false"}}'
+                    """
 
-                    // Inject Gmail SMTP credentials from Jenkins Credentials (never stored in Git)
-                    try {
-                        withCredentials([usernamePassword(
-                            credentialsId: env.SMTP_CREDENTIALS_ID,
-                            usernameVariable: 'SMTP_USER_VAL',
-                            passwordVariable: 'SMTP_PASS_VAL'
-                        )]) {
+                    // Inject Gmail SMTP credentials from Build parameter OR Jenkins Credentials (never stored in Git)
+                    if (params.SMTP_PASS?.trim()) {
+                        withEnv(["SMTP_USER_VAL=${params.SMTP_USER ?: 'ariontra.team@gmail.com'}", "SMTP_PASS_VAL=${params.SMTP_PASS.trim()}"]) {
                             sh '''
                                 set +x
                                 kubectl patch secret tracelytag-secrets -n "${NAMESPACE}" --type=merge \
                                   -p "$(printf '{"stringData":{"SMTP_USER":"%s","SMTP_PASS":"%s"}}' "${SMTP_USER_VAL}" "${SMTP_PASS_VAL}")"
-                                echo "[+] Injected SMTP credentials from Jenkins into tracelytag-secrets."
+                                echo "[+] Injected SMTP credentials from build parameters into tracelytag-secrets."
                             '''
                         }
-                    } catch (Exception e) {
-                        echo "[INFO] Jenkins credential '${env.SMTP_CREDENTIALS_ID}' not configured; preserving any existing SMTP_USER/SMTP_PASS in cluster."
+                    } else {
+                        try {
+                            withCredentials([usernamePassword(
+                                credentialsId: env.SMTP_CREDENTIALS_ID,
+                                usernameVariable: 'SMTP_USER_VAL',
+                                passwordVariable: 'SMTP_PASS_VAL'
+                            )]) {
+                                sh '''
+                                    set +x
+                                    kubectl patch secret tracelytag-secrets -n "${NAMESPACE}" --type=merge \
+                                      -p "$(printf '{"stringData":{"SMTP_USER":"%s","SMTP_PASS":"%s"}}' "${SMTP_USER_VAL}" "${SMTP_PASS_VAL}")"
+                                    echo "[+] Injected SMTP credentials from Jenkins into tracelytag-secrets."
+                                '''
+                            }
+                        } catch (Exception e) {
+                            echo "[INFO] Jenkins credential '${env.SMTP_CREDENTIALS_ID}' not configured and SMTP_PASS not provided; preserving any existing SMTP_USER/SMTP_PASS in cluster."
+                        }
                     }
 
                     echo "[*] Step 2: Applying Data Layer & Mail Server (PostgreSQL, PgBouncer, Redis, Mailpit)..."

@@ -4,7 +4,7 @@ import { eq, or, and, sql } from "drizzle-orm";
 import { db, usersTable, companiesTable, passkeysTable, deviceCodesTable, systemConfigsTable, passwordResetsTable } from "@workspace/db";
 import { LoginBody, LoginResponse, RegisterBody } from "@workspace/api-zod";
 import crypto from "crypto";
-import { sendOtpEmail, sendPasswordResetEmail } from '../lib/mail.js';
+import { sendOtpEmail, sendPasswordResetEmail, getTransporter } from '../lib/mail.js';
 import { isAllowedSupermasterEmail, SUPERMASTER_OTP_RECIPIENT, UNSET_PASSWORD_SENTINEL } from '../lib/supermasters.js';
 
 const router: IRouter = Router();
@@ -1031,31 +1031,17 @@ router.post("/auth/send-test-email", async (req, res): Promise<void> => {
       return;
     }
 
-    // 3. Try to send email using nodemailer configuration directly
-    const host = process.env.SMTP_HOST || "smtp.gmail.com";
-    const port = parseInt(process.env.SMTP_PORT || "587", 10);
-    const secure = process.env.SMTP_SECURE === "true";
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
+    // 3. Try to send email using shared SMTP configuration
+    const { transporter, hasValidAuth, host, port, secure, user } = getTransporter();
 
-    if (!user || !pass) {
+    if (!hasValidAuth) {
       res.status(400).json({ 
-        error: "SMTP configuration missing in environment variables. Please check SMTP_USER and SMTP_PASS." 
+        error: "SMTP configuration missing in environment variables. Please check SMTP_USER/GMAIL_USER and SMTP_PASS/GMAIL_APP_PASSWORD." 
       });
       return;
     }
 
-    const nodemailer = await import("nodemailer");
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure,
-      auth: {
-        user,
-        pass,
-      },
-      connectionTimeout: 8000
-    });
+    await transporter.verify();
 
     const mailOptions = {
       from: `"TracelyTag SMTP Test" <${user}>`,

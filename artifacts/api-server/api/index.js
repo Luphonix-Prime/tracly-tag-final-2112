@@ -66680,11 +66680,13 @@ import crypto3 from "crypto";
 // src/lib/mail.ts
 import nodemailer from "nodemailer";
 function getTransporter() {
-  const host = process.env.SMTP_HOST || (process.env.NODE_ENV === "production" ? "mailpit" : "localhost");
-  const port = parseInt(process.env.SMTP_PORT || "1025", 10);
-  const secure = process.env.SMTP_SECURE === "true";
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
+  const user = (process.env.SMTP_USER || process.env.GMAIL_USER || "").trim();
+  const pass = (process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
+  const defaultHost = user && pass ? "smtp.gmail.com" : process.env.NODE_ENV === "production" ? "mailpit" : "localhost";
+  const host = (process.env.SMTP_HOST || defaultHost).trim();
+  const defaultPort = host === "smtp.gmail.com" ? "587" : "1025";
+  const port = parseInt(process.env.SMTP_PORT || defaultPort, 10);
+  const secure = process.env.SMTP_SECURE !== void 0 ? process.env.SMTP_SECURE === "true" : port === 465;
   const hasValidAuth = !!user && !!pass && !user.startsWith("your-") && !pass.startsWith("your-");
   const config2 = {
     host,
@@ -66703,7 +66705,9 @@ function getTransporter() {
     fromAddress,
     hasValidAuth,
     host,
-    port
+    port,
+    secure,
+    user
   };
 }
 async function sendOtpEmail(to, otpCode, options = {}) {
@@ -66734,10 +66738,11 @@ async function sendOtpEmail(to, otpCode, options = {}) {
     `
   };
   try {
+    await transporter.verify();
     await transporter.sendMail(mailOptions);
     console.log(`[SMTP Mail] OTP email successfully sent to ${to} via ${host}:${port}`);
   } catch (err) {
-    console.warn(`[SMTP Mail Warning] Could not deliver email to ${to} (${err.message}).`);
+    console.warn(`[SMTP Mail Warning] Could not deliver email to ${to} via ${host}:${port} (code=${err.code || "ERR"}): ${err.message}`);
     if (options.throwOnError) {
       throw err;
     }
@@ -66790,10 +66795,11 @@ If you did not make this request, you can safely ignore this email.`,
     `
   };
   try {
+    await transporter.verify();
     await transporter.sendMail(mailOptions);
     console.log(`[SMTP Mail] Password reset email successfully sent to ${to} via ${host}:${port}`);
   } catch (err) {
-    console.warn(`[SMTP Mail Warning] Could not deliver reset email to ${to} (${err.message}).`);
+    console.warn(`[SMTP Mail Warning] Could not deliver reset email to ${to} via ${host}:${port} (code=${err.code || "ERR"}): ${err.message}`);
     if (options.throwOnError) {
       throw err;
     }
@@ -67687,28 +67693,14 @@ router2.post("/auth/send-test-email", async (req, res) => {
       res.status(401).json({ error: "Invalid Super Master credentials" });
       return;
     }
-    const host = process.env.SMTP_HOST || "smtp.gmail.com";
-    const port = parseInt(process.env.SMTP_PORT || "587", 10);
-    const secure = process.env.SMTP_SECURE === "true";
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    if (!user || !pass) {
+    const { transporter, hasValidAuth, host, port, secure, user } = getTransporter();
+    if (!hasValidAuth) {
       res.status(400).json({
-        error: "SMTP configuration missing in environment variables. Please check SMTP_USER and SMTP_PASS."
+        error: "SMTP configuration missing in environment variables. Please check SMTP_USER/GMAIL_USER and SMTP_PASS/GMAIL_APP_PASSWORD."
       });
       return;
     }
-    const nodemailer2 = await import("nodemailer");
-    const transporter = nodemailer2.createTransport({
-      host,
-      port,
-      secure,
-      auth: {
-        user,
-        pass
-      },
-      connectionTimeout: 8e3
-    });
+    await transporter.verify();
     const mailOptions = {
       from: `"TracelyTag SMTP Test" <${user}>`,
       to: recipient,
@@ -70878,31 +70870,19 @@ router13.get("/system/info", async (req, res) => {
   }
 });
 router13.get("/system/smtp-status", async (req, res) => {
-  const host = process.env.SMTP_HOST || "smtp.gmail.com";
-  const port = parseInt(process.env.SMTP_PORT || "587", 10);
-  const secure = process.env.SMTP_SECURE === "true";
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-  if (!user || !pass) {
+  const { transporter, hasValidAuth, host, port, user } = getTransporter();
+  if (!hasValidAuth) {
     res.json({
       configured: false,
       status: "unconfigured",
       host,
       port,
       user: user || null,
-      message: "SMTP user/password missing in environment variables"
+      message: "SMTP_USER/GMAIL_USER or SMTP_PASS/GMAIL_APP_PASSWORD missing in environment variables"
     });
     return;
   }
   try {
-    const nodemailer2 = await import("nodemailer");
-    const transporter = nodemailer2.createTransport({
-      host,
-      port,
-      secure,
-      auth: { user, pass },
-      connectionTimeout: 5e3
-    });
     await transporter.verify();
     res.json({
       configured: true,

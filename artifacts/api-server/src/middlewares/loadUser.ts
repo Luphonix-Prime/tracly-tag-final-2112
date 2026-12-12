@@ -11,12 +11,9 @@ export const loadUser: RequestHandler = async (req, res, next) => {
     if (authHeader && authHeader.startsWith("Bearer ")) {
       const token = authHeader.substring(7).trim();
       if (token) {
-        // Map the token to a user in the database
+        // Map the token to a non-super_master demo user in the database
         let username = "demo_op";
-        const supermasterUsername = process.env.SUPERMASTER_USERNAME || "supermaster";
-        if (token.toLowerCase().includes("supermaster") || token.toLowerCase().includes("super_master") || token.toLowerCase().includes(supermasterUsername.toLowerCase())) {
-          username = supermasterUsername;
-        } else if (token.toLowerCase().includes("master")) {
+        if (token.toLowerCase().includes("master") && !token.toLowerCase().includes("super")) {
           username = "master";
         } else if (token.toLowerCase().includes("admin")) {
           username = "demo_admin";

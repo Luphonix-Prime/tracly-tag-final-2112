@@ -16,7 +16,7 @@ pipeline {
         booleanParam(name: 'AUTO_BOOTSTRAP_K3S', defaultValue: true, description: 'Auto-install lightweight K3s cluster on VPS if not detected')
         booleanParam(name: 'TRIGGER_ROLLOUT_RESTART', defaultValue: true, description: 'Enforce zero-downtime rolling restart of microservices')
         booleanParam(name: 'PURGE_AND_RESET_ALL', defaultValue: false, description: 'Wipe all existing K8s pods, PVCs, old Docker images and build caches before deploying')
-        booleanParam(name: 'SEED_DEFAULT_USERS', defaultValue: true, description: 'Automatically seed default users (supermaster, master, demo_admin) so login works immediately')
+        booleanParam(name: 'SEED_DEFAULT_USERS', defaultValue: true, description: 'Automatically seed default users (master, demo_admin) and ensure authorized super_master accounts')
         booleanParam(name: 'NO_CACHE', defaultValue: true, description: 'Build Docker images with --no-cache to guarantee fresh code')
         string(name: 'SMTP_HOST', defaultValue: 'smtp.gmail.com', description: 'SMTP server host (e.g. smtp.gmail.com)')
         string(name: 'SMTP_PORT', defaultValue: '587', description: 'SMTP server port (587 for STARTTLS)')
@@ -371,7 +371,7 @@ pipeline {
             }
             steps {
                 script {
-                    echo "[*] Seeding default database users (supermaster, master, demo_admin)..."
+                    echo "[*] Seeding default database users (master, demo_admin) and ensuring authorized super_master accounts..."
                     sh """
                         kubectl exec -n "${env.NAMESPACE}" deployment/tracelytag-backend -- node ./artifacts/api-server/dist/seed.mjs || echo "[!] Seed notice: check backend logs if already seeded."
                     """

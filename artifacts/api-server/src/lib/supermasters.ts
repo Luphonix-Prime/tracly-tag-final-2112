@@ -103,7 +103,15 @@ export async function ensureSupermasterAccounts(dbInstance: any): Promise<void> 
           });
 
           const setupUrl = `${baseUrl}/reset-password?token=${token}`;
-          await sendPasswordResetEmail(email, setupUrl, otpCode);
+          try {
+            await sendPasswordResetEmail(email, setupUrl, otpCode, { throwOnError: true });
+            console.log(`[Supermaster Setup] Sent password setup email to ${email}`);
+          } catch (mailErr) {
+            await dbInstance
+              .delete(passwordResetsTable)
+              .where(eq(passwordResetsTable.token, token));
+            throw mailErr;
+          }
         }
       } catch (err) {
         console.warn(`[Supermaster Setup] Failed to send password setup email to ${email}:`, err);

@@ -85,7 +85,12 @@ export async function sendOtpEmail(to: string, otpCode: string, options: SendOtp
   }
 }
 
-export async function sendPasswordResetEmail(to: string, resetUrl: string, otpCode: string): Promise<void> {
+export async function sendPasswordResetEmail(
+  to: string,
+  resetUrl: string,
+  otpCode: string,
+  options: { throwOnError?: boolean } = {}
+): Promise<void> {
   const { transporter, fromAddress, host, port } = getTransporter();
 
   const mailOptions = {
@@ -129,7 +134,10 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string, otpCo
     await transporter.sendMail(mailOptions);
     console.log(`[SMTP Mail] Password reset email successfully sent to ${to} via ${host}:${port}`);
   } catch (err: any) {
-    console.warn(`[SMTP Mail Warning] Could not deliver reset email to ${to} (${err.message}). Falling back to system console:`);
+    console.warn(`[SMTP Mail Warning] Could not deliver reset email to ${to} (${err.message}).`);
+    if (options.throwOnError) {
+      throw err;
+    }
     console.log(`[SECURITY NOTICE] Password Reset Link for ${to}: >>> ${resetUrl} <<< (Code: ${otpCode})`);
   }
 }

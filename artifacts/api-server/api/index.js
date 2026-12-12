@@ -66744,7 +66744,7 @@ async function sendOtpEmail(to, otpCode, options = {}) {
     console.log(`[SECURITY NOTICE] OTP Code for ${to}: >>> ${otpCode} <<<`);
   }
 }
-async function sendPasswordResetEmail(to, resetUrl, otpCode) {
+async function sendPasswordResetEmail(to, resetUrl, otpCode, options = {}) {
   const { transporter, fromAddress, host, port } = getTransporter();
   const mailOptions = {
     from: fromAddress,
@@ -66793,7 +66793,10 @@ If you did not make this request, you can safely ignore this email.`,
     await transporter.sendMail(mailOptions);
     console.log(`[SMTP Mail] Password reset email successfully sent to ${to} via ${host}:${port}`);
   } catch (err) {
-    console.warn(`[SMTP Mail Warning] Could not deliver reset email to ${to} (${err.message}). Falling back to system console:`);
+    console.warn(`[SMTP Mail Warning] Could not deliver reset email to ${to} (${err.message}).`);
+    if (options.throwOnError) {
+      throw err;
+    }
     console.log(`[SECURITY NOTICE] Password Reset Link for ${to}: >>> ${resetUrl} <<< (Code: ${otpCode})`);
   }
 }
@@ -66860,7 +66863,13 @@ async function ensureSupermasterAccounts(dbInstance) {
             used: false
           });
           const setupUrl = `${baseUrl}/reset-password?token=${token}`;
-          await sendPasswordResetEmail(email, setupUrl, otpCode);
+          try {
+            await sendPasswordResetEmail(email, setupUrl, otpCode, { throwOnError: true });
+            console.log(`[Supermaster Setup] Sent password setup email to ${email}`);
+          } catch (mailErr) {
+            await dbInstance.delete(passwordResetsTable).where(eq(passwordResetsTable.token, token));
+            throw mailErr;
+          }
         }
       } catch (err) {
         console.warn(`[Supermaster Setup] Failed to send password setup email to ${email}:`, err);

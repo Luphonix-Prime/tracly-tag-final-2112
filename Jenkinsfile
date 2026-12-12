@@ -274,8 +274,9 @@ pipeline {
                     """
 
                     // Inject Gmail SMTP credentials from Build parameter OR Jenkins Credentials (never stored in Git)
-                    if (params.SMTP_PASS?.trim()) {
-                        withEnv(["SMTP_USER_VAL=${params.SMTP_USER ?: 'ariontra.team@gmail.com'}", "SMTP_PASS_VAL=${params.SMTP_PASS.trim()}"]) {
+                    def smtpPassVal = (env.SMTP_PASS ?: '').trim()
+                    if (smtpPassVal) {
+                        withEnv(["SMTP_USER_VAL=${params.SMTP_USER ?: 'ariontra.team@gmail.com'}", "SMTP_PASS_VAL=${smtpPassVal}"]) {
                             sh '''
                                 set +x
                                 kubectl patch secret tracelytag-secrets -n "${NAMESPACE}" --type=merge \

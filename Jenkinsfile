@@ -31,6 +31,7 @@ pipeline {
         FRONTEND_IMAGE_LATEST = "${env.DOCKER_USER}/tracly-tag-final-frontend:latest"
         
         DOCKER_REGISTRY_CREDENTIALS_ID = 'docker-hub-credentials'
+        SMTP_CREDENTIALS_ID = 'smtp-credentials'
         K8S_DIR = 'k8s'
         KUBECONFIG = "${WORKSPACE}/.kube/config"
         PATH = "${WORKSPACE}/bin:${env.PATH}"
@@ -265,6 +266,24 @@ pipeline {
                         kubectl apply -f "${K8S_DIR}/00-namespace.yaml"
                         kubectl apply -f "${K8S_DIR}/01-configmap-secrets.yaml"
                     '''
+
+                    // Inject Gmail SMTP credentials from Jenkins Credentials (never stored in Git)
+                    try {
+                        withCredentials([usernamePassword(
+                            credentialsId: env.SMTP_CREDENTIALS_ID,
+                            usernameVariable: 'SMTP_USER_VAL',
+                            passwordVariable: 'SMTP_PASS_VAL'
+                        )]) {
+                            sh '''
+                                set +x
+                                kubectl patch secret tracelytag-secrets -n "${NAMESPACE}" --type=merge \
+                                  -p "$(printf '{"stringData":{"SMTP_USER":"%s","SMTP_PASS":"%s"}}' "${SMTP_USER_VAL}" "${SMTP_PASS_VAL}")"
+                                echo "[+] Injected SMTP credentials from Jenkins into tracelytag-secrets."
+                            '''
+                        }
+                    } catch (Exception e) {
+                        echo "[INFO] Jenkins credential '${env.SMTP_CREDENTIALS_ID}' not configured; preserving any existing SMTP_USER/SMTP_PASS in cluster."
+                    }
 
                     echo "[*] Step 2: Applying Data Layer & Mail Server (PostgreSQL, PgBouncer, Redis, Mailpit)..."
                     sh '''

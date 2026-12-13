@@ -42,7 +42,7 @@ export async function seedDatabase(dbInstance: any, seedData?: any) {
         phone: u.phone || null,
         passwordHash,
         role: u.role,
-        companyId: (u.role === "super_master" || u.role === "master") ? null : insertedCo.id,
+        companyId: u.role === "super_master" ? null : insertedCo.id,
       });
     }
     const insertedUsers = usersToInsert.length > 0
@@ -183,7 +183,6 @@ export async function seedDatabase(dbInstance: any, seedData?: any) {
     .returning();
 
   // Users
-  const masterHash = await bcrypt.hash("master123", 10);
   const adminHash = await bcrypt.hash("admin123", 10);
   const managerHash = await bcrypt.hash("manager123", 10);
   const opHash = await bcrypt.hash("op123", 10);
@@ -191,14 +190,6 @@ export async function seedDatabase(dbInstance: any, seedData?: any) {
   await ensureSupermasterAccounts(dbInstance);
 
   const users = await dbInstance.insert(usersTable).values([
-    {
-      username: "master",
-      email: "master@tracelytag.com",
-      phone: "+91 9000000000",
-      passwordHash: masterHash,
-      role: "master",
-      companyId: null,
-    },
     {
       username: "demo_admin",
       email: "admin@demopharma.in",

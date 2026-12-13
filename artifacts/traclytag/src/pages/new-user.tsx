@@ -28,7 +28,7 @@ const userSchema = z.object({
   email: z.string().email("Invalid email address"),
   phone: z.string().optional().or(z.literal("")),
   password: z.string().min(6, "Password must be at least 6 characters"),
-  role: z.enum(["super_master", "master", "admin", "client_admin", "operator"]),
+  role: z.enum(["super_master", "admin", "client_admin", "operator"]),
   companyId: z.coerce.number().optional(),
 }).refine((data) => {
   if (["admin", "client_admin", "operator"].includes(data.role)) {
@@ -46,7 +46,7 @@ export default function NewUser() {
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
 
-  const isMaster = currentUser?.role === "master" || currentUser?.role === "super_master";
+  const isMaster = currentUser?.role === "super_master";
 
   const { data: companies = [] } = useListCompanies({
     query: { enabled: isMaster },
@@ -122,13 +122,11 @@ export default function NewUser() {
     operator: "Uses only the modules ticked for them (e.g. mapping on the line).",
     client_admin: "Company staff (production, QA). Uses only the modules the Admin ticks.",
     admin: "Owns the company in ARIONTRA: company details, users and all modules of its plan.",
-    master: "ARIONTRA team: all companies, no destructive actions.",
     super_master: "ARIONTRA owner: whole platform, plans and System settings.",
   };
   const roleOptions = [
     { value: "operator", label: "Operator" },
     ...((isMaster || currentUser?.role === "admin") ? [{ value: "client_admin", label: "Manager" }, { value: "admin", label: "Admin" }] : []),
-    ...(isMaster ? [{ value: "master", label: "Master" }] : []),
     ...(currentUser?.role === "super_master" ? [{ value: "super_master", label: "Super Master" }] : []),
   ];
 

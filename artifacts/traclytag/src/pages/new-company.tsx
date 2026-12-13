@@ -180,7 +180,7 @@ export default function NewCompany() {
     }
   }, [company, isEdit]);
 
-  if (user?.role !== "master" && user?.role !== "super_master" && user?.role !== "admin") {
+  if (user?.role !== "super_master" && user?.role !== "admin") {
     return <div className="p-8 text-center text-destructive">Access denied. Master or Admin role required.</div>;
   }
 

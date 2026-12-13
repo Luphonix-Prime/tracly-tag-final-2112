@@ -322,6 +322,26 @@ router.get("/codes/public/:serial", async (req, res): Promise<void> => {
     return;
   }
 
+  // Enforce compulsory email & OTP verification for customer scan page submissions
+  if (req.query.customerName !== "WidgetScan") {
+    const emailRaw = typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
+    if (!emailRaw || !/\S+@\S+\.\S+/.test(emailRaw)) {
+      res.status(400).json({ error: "Email address is required." });
+      return;
+    }
+    const verifiedRaw = req.signedCookies?.["customer_email_verified"];
+    let verifiedEmail = "";
+    try {
+      verifiedEmail = verifiedRaw ? String(JSON.parse(verifiedRaw)?.email || "").toLowerCase() : "";
+    } catch {
+      verifiedEmail = "";
+    }
+    if (!verifiedEmail || verifiedEmail !== emailRaw) {
+      res.status(403).json({ error: "Email OTP verification is required." });
+      return;
+    }
+  }
+
   try {
     const aliasUser = usersTable;
     

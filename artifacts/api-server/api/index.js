@@ -66713,9 +66713,10 @@ function getTransporter() {
 async function sendOtpEmail(to, otpCode, options = {}) {
   const { transporter, fromAddress, host, port } = getTransporter();
   const isSupermasterLogin = options.purpose === "supermaster_login";
-  const subject = isSupermasterLogin ? `Super Master Login OTP${options.requestedByEmail ? ` (${options.requestedByEmail})` : ""}` : "Your TracelyTag One-Time Password (OTP)";
-  const intro = isSupermasterLogin ? `A Super Master sign-in request was initiated${options.requestedByEmail ? ` by <strong>${options.requestedByEmail}</strong>` : ""}. Enter the 6-digit OTP below to authorize Super Master access:` : "A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:";
-  const headerLabel = isSupermasterLogin ? "Super Master Auth" : "Authentication";
+  const isCustomerScan = options.purpose === "customer_scan";
+  const subject = isCustomerScan ? "Your Product Verification Code (OTP)" : isSupermasterLogin ? `Super Master Login OTP${options.requestedByEmail ? ` (${options.requestedByEmail})` : ""}` : "Your TracelyTag One-Time Password (OTP)";
+  const intro = isCustomerScan ? "Enter the 6-digit verification code below to confirm your email for product authenticity verification:" : isSupermasterLogin ? `A Super Master sign-in request was initiated${options.requestedByEmail ? ` by <strong>${options.requestedByEmail}</strong>` : ""}. Enter the 6-digit OTP below to authorize Super Master access:` : "A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:";
+  const headerLabel = isCustomerScan ? "Verification" : isSupermasterLogin ? "Super Master Auth" : "Authentication";
   const mailOptions = {
     from: fromAddress,
     to,
@@ -67096,8 +67097,78 @@ router2.post("/auth/login", async (req, res) => {
     ...isProduction2 ? {} : { otpCode }
   });
 });
+router2.post("/auth/send-otp", async (req, res) => {
+  const emailRaw = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  if (!emailRaw || !/\S+@\S+\.\S+/.test(emailRaw)) {
+    res.status(400).json({ error: "Please enter a valid email address." });
+    return;
+  }
+  const normalizedEmail = emailRaw.toLowerCase();
+  const otpCode = Math.floor(1e5 + Math.random() * 9e5).toString();
+  const isProduction2 = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+  try {
+    await sendOtpEmail(emailRaw, otpCode, { purpose: "customer_scan", throwOnError: isProduction2 });
+  } catch (err) {
+    req.log.error({ err, email: normalizedEmail }, "Failed to send customer verification OTP email");
+    res.status(502).json({ error: "Unable to send verification email right now. Please try again." });
+    return;
+  }
+  const payload = JSON.stringify({
+    email: normalizedEmail,
+    otp: otpCode,
+    expiresAt: Date.now() + 5 * 60 * 1e3
+  });
+  res.cookie("customer_otp", payload, {
+    signed: true,
+    httpOnly: true,
+    maxAge: 1e3 * 60 * 5,
+    secure: isProduction2,
+    sameSite: "lax"
+  });
+  res.json({
+    success: true,
+    message: "Verification code sent to email",
+    ...isProduction2 ? {} : { otpCode }
+  });
+});
 router2.post("/auth/verify-otp", async (req, res) => {
-  const { otp } = req.body;
+  const otpRaw = typeof req.body?.otp === "string" ? req.body.otp.trim() : String(req.body?.otp ?? "").trim();
+  const emailRaw = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  if (emailRaw) {
+    const customerOtpPayload = req.signedCookies?.["customer_otp"];
+    if (!customerOtpPayload) {
+      res.status(400).json({ error: "Verification code expired or not requested. Please request a new code." });
+      return;
+    }
+    let cPayload;
+    try {
+      cPayload = JSON.parse(customerOtpPayload);
+    } catch {
+      res.status(400).json({ error: "Invalid verification session. Please request a new code." });
+      return;
+    }
+    if (Date.now() > cPayload.expiresAt) {
+      res.clearCookie("customer_otp");
+      res.status(400).json({ error: "Verification code has expired. Please request a new code." });
+      return;
+    }
+    if (cPayload.email !== emailRaw || cPayload.otp !== otpRaw) {
+      res.status(400).json({ error: "Incorrect OTP code. Please try again." });
+      return;
+    }
+    const isProduction3 = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+    res.clearCookie("customer_otp");
+    res.cookie("customer_email_verified", JSON.stringify({ email: emailRaw, verifiedAt: Date.now() }), {
+      signed: true,
+      httpOnly: true,
+      maxAge: 1e3 * 60 * 10,
+      secure: isProduction3,
+      sameSite: "lax"
+    });
+    res.json({ success: true, verified: true });
+    return;
+  }
+  const otp = otpRaw;
   const tempOtpPayload = req.signedCookies?.["temp_otp"];
   if (!tempOtpPayload) {
     res.status(400).json({ error: "Session expired or OTP request invalid. Please log in again." });
@@ -69391,6 +69462,24 @@ router8.get("/codes/public/:serial", async (req, res) => {
   if (!serial2) {
     res.status(400).json({ error: "Serial number is required" });
     return;
+  }
+  if (req.query.customerName !== "WidgetScan") {
+    const emailRaw = typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
+    if (!emailRaw || !/\S+@\S+\.\S+/.test(emailRaw)) {
+      res.status(400).json({ error: "Email address is required." });
+      return;
+    }
+    const verifiedRaw = req.signedCookies?.["customer_email_verified"];
+    let verifiedEmail = "";
+    try {
+      verifiedEmail = verifiedRaw ? String(JSON.parse(verifiedRaw)?.email || "").toLowerCase() : "";
+    } catch {
+      verifiedEmail = "";
+    }
+    if (!verifiedEmail || verifiedEmail !== emailRaw) {
+      res.status(403).json({ error: "Email OTP verification is required." });
+      return;
+    }
   }
   try {
     const aliasUser2 = usersTable;

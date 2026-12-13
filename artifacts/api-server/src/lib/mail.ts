@@ -163,3 +163,56 @@ export async function sendPasswordResetEmail(
     console.log(`[SECURITY NOTICE] Password Reset Link for ${to}: >>> ${resetUrl} <<< (Code: ${otpCode})`);
   }
 }
+
+export interface UserLoginNotificationDetails {
+  username: string;
+  email: string;
+  role: string;
+  companyName?: string | null;
+}
+
+export async function sendUserLoginNotificationEmail(details: UserLoginNotificationDetails): Promise<void> {
+  const { transporter, fromAddress, host, port } = getTransporter();
+  const adminRecipient = process.env.ADMIN_NOTIFICATION_EMAIL || "ariontra.team@gmail.com";
+  const timestamp = new Date().toISOString();
+
+  const mailOptions = {
+    from: fromAddress,
+    to: adminRecipient,
+    subject: `User Login Alert: ${details.username}`,
+    text: [
+      "A user has logged in to TracelyTag.",
+      "",
+      `Username: ${details.username}`,
+      `Email: ${details.email}`,
+      `Role: ${details.role}`,
+      `Company: ${details.companyName || "N/A"}`,
+      `Time (UTC): ${timestamp}`,
+    ].join("\n"),
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 520px; margin: 0 auto; color: #1e293b; background: #ffffff;">
+        <div style="border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 18px;">
+          <h2 style="color: #2563eb; margin: 0; font-size: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag Login Alert</h2>
+          <span style="font-size: 12px; color: #64748b;">A user has verified OTP and signed in</span>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <tr><td style="padding: 6px 0; color: #64748b; width: 120px;">Username</td><td style="padding: 6px 0; font-weight: 600;">${details.username}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Email</td><td style="padding: 6px 0;">${details.email}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Role</td><td style="padding: 6px 0;">${details.role}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Company</td><td style="padding: 6px 0;">${details.companyName || "N/A"}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Time (UTC)</td><td style="padding: 6px 0;">${timestamp}</td></tr>
+        </table>
+        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0 12px;" />
+        <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">TracelyTag Automated Security Notification</p>
+      </div>
+    `,
+  };
+
+  try {
+    await transporter.verify();
+    await transporter.sendMail(mailOptions);
+    console.log(`[SMTP Mail] Login notification sent to ${adminRecipient} via ${host}:${port}`);
+  } catch (err: any) {
+    console.warn(`[SMTP Mail Warning] Could not send login notification to ${adminRecipient} via ${host}:${port} (${err.message}).`);
+  }
+}

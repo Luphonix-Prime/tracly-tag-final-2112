@@ -99,7 +99,7 @@ const T: Record<Lang, Record<string, string>> = {
     fW: "**This code was scanned {N} times before.**", fWLast: " Last scan: {DATE} in {CITY}.", fWEnd: " If you just bought it sealed, it may be a copy.",
     nm: "Full name", nmP: "Your name", nmE: "Please enter your name",
     mb: "Mobile number", mbP: "10-digit number", mbE: "Enter a valid 10-digit mobile number",
-    em: "Email", opt: "Optional", emE: "Enter a valid email or leave it empty", snd: "Send code", rsn: "Resend",
+    em: "Email", opt: "Required", emE: "Enter a valid email address", snd: "Send code", rsn: "Resend",
     sent: "✓ Code sent to {X}. Check inbox or spam.", willSend: "We’ll email you a 6-digit code to confirm.", ec: "Email code", ecE: "Enter the 6-digit code from your email",
     loc: "Your location", gps: "Use my current location", gpsOk: "Location added", gpsWait: "Finding your location…",
     city: "City", pin: "Pincode", locE: "Enter your city and a 6-digit pincode", locH: "Or type your city and pincode.",
@@ -135,7 +135,7 @@ const T: Record<Lang, Record<string, string>> = {
     fW: "**यह कोड पहले {N} बार स्कैन हो चुका है।**", fWLast: " पिछला स्कैन: {DATE}, {CITY} में।", fWEnd: " अगर आपने इसे अभी सील-बंद खरीदा है, तो यह नकली हो सकता है।",
     nm: "पूरा नाम", nmP: "आपका नाम", nmE: "कृपया अपना नाम लिखें",
     mb: "मोबाइल नंबर", mbP: "10 अंकों का नंबर", mbE: "सही 10 अंकों का मोबाइल नंबर लिखें",
-    em: "ईमेल", opt: "ज़रूरी नहीं", emE: "सही ईमेल लिखें या इसे खाली छोड़ दें", snd: "कोड भेजें", rsn: "दोबारा भेजें",
+    em: "ईमेल", opt: "ज़रूरी", emE: "कृपया सही ईमेल पता लिखें", snd: "कोड भेजें", rsn: "दोबारा भेजें",
     sent: "✓ कोड {X} पर भेज दिया गया है। इनबॉक्स या स्पैम देखें।", willSend: "पुष्टि के लिए हम आपको 6 अंकों का कोड ईमेल करेंगे।", ec: "ईमेल कोड", ecE: "ईमेल में आया 6 अंकों का कोड लिखें",
     loc: "आपकी लोकेशन", gps: "मेरी अभी की लोकेशन लें", gpsOk: "लोकेशन जुड़ गई", gpsWait: "लोकेशन ढूँढ रहे हैं…",
     city: "शहर", pin: "पिनकोड", locE: "अपना शहर और 6 अंकों का पिनकोड लिखें", locH: "या अपना शहर और पिनकोड खुद लिखें।",
@@ -419,11 +419,11 @@ export default function PublicVerify() {
 
     const cleanMobile = mobileNumber.replace(/\D/g, "");
     const emailTrim = email.trim();
-    const needOtp = enableCustomerScanOtp && !!emailTrim;
+    const needOtp = true;
     const e: Record<string, string> = {};
     if (!fullName.trim()) e.name = t("nmE");
     if (!/^[6-9]\d{9}$/.test(cleanMobile)) e.mobile = t("mbE");
-    if (emailTrim && !/\S+@\S+\.\S+/.test(emailTrim)) e.email = t("emE");
+    if (!emailTrim || !/\S+@\S+\.\S+/.test(emailTrim)) e.email = t("emE");
     if (needOtp && !/^\d{6}$/.test(otp)) e.otp = t("ecE");
     if (!city.trim() || !/^\d{6}$/.test(pincode)) e.loc = t("locE");
     setErrs(e);
@@ -431,7 +431,7 @@ export default function PublicVerify() {
 
     setLoading(true);
 
-    // Verify OTP only when an email was given (owner: email optional)
+    // Compulsory email OTP verification before product verification
     if (needOtp) {
       try {
         const otpRes = await fetch("/api/auth/verify-otp", {
@@ -603,7 +603,7 @@ export default function PublicVerify() {
       </main>
     );
   } else if (step === "form" || step === "url" || step === "bad") {
-    const showOtp = enableCustomerScanOtp && !!email.trim();
+    const showOtp = true;
     const ic = initialCheck;
     body = (
       <>
@@ -636,7 +636,7 @@ export default function PublicVerify() {
               <label htmlFor="cv-email">{t("em")} <em>{t("opt")}</em></label>
               <div className={errs.email ? "in er" : "in"}>
                 {I.mail}
-                <input id="cv-email" placeholder="you@example.com" inputMode="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); if (otpSent) { setOtpSent(false); setOtp(""); } }} />
+                <input id="cv-email" placeholder="you@example.com" inputMode="email" autoComplete="email" required value={email} onChange={(e) => { setEmail(e.target.value); if (otpSent) { setOtpSent(false); setOtp(""); } }} />
                 {showOtp && (
                   <button type="button" className="ob" onClick={handleSendOtp} disabled={isSendingOtp}>
                     {isSendingOtp ? "…" : otpSent ? t("rsn") : t("snd")}

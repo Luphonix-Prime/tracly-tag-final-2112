@@ -54,7 +54,7 @@ export async function verifySmtpStartup(): Promise<void> {
 }
 
 export interface SendOtpOptions {
-  purpose?: "login" | "supermaster_login";
+  purpose?: "login" | "supermaster_login" | "customer_scan";
   requestedByEmail?: string;
   throwOnError?: boolean;
 }
@@ -62,14 +62,23 @@ export interface SendOtpOptions {
 export async function sendOtpEmail(to: string, otpCode: string, options: SendOtpOptions = {}): Promise<void> {
   const { transporter, fromAddress, host, port } = getTransporter();
   const isSupermasterLogin = options.purpose === "supermaster_login";
+  const isCustomerScan = options.purpose === "customer_scan";
 
-  const subject = isSupermasterLogin
-    ? `Super Master Login OTP${options.requestedByEmail ? ` (${options.requestedByEmail})` : ""}`
-    : "Your TracelyTag One-Time Password (OTP)";
-  const intro = isSupermasterLogin
-    ? `A Super Master sign-in request was initiated${options.requestedByEmail ? ` by <strong>${options.requestedByEmail}</strong>` : ""}. Enter the 6-digit OTP below to authorize Super Master access:`
-    : "A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:";
-  const headerLabel = isSupermasterLogin ? "Super Master Auth" : "Authentication";
+  const subject = isCustomerScan
+    ? "Your Product Verification Code (OTP)"
+    : isSupermasterLogin
+      ? `Super Master Login OTP${options.requestedByEmail ? ` (${options.requestedByEmail})` : ""}`
+      : "Your TracelyTag One-Time Password (OTP)";
+  const intro = isCustomerScan
+    ? "Enter the 6-digit verification code below to confirm your email for product authenticity verification:"
+    : isSupermasterLogin
+      ? `A Super Master sign-in request was initiated${options.requestedByEmail ? ` by <strong>${options.requestedByEmail}</strong>` : ""}. Enter the 6-digit OTP below to authorize Super Master access:`
+      : "A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:";
+  const headerLabel = isCustomerScan
+    ? "Verification"
+    : isSupermasterLogin
+      ? "Super Master Auth"
+      : "Authentication";
 
   const mailOptions = {
     from: fromAddress,

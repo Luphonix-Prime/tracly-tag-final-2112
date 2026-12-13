@@ -220,8 +220,91 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   });
 });
 
+router.post("/auth/send-otp", async (req, res): Promise<void> => {
+  const emailRaw = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  if (!emailRaw || !/\S+@\S+\.\S+/.test(emailRaw)) {
+    res.status(400).json({ error: "Please enter a valid email address." });
+    return;
+  }
+
+  const normalizedEmail = emailRaw.toLowerCase();
+  const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+  const isProduction = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+
+  try {
+    await sendOtpEmail(emailRaw, otpCode, { purpose: "customer_scan", throwOnError: isProduction });
+  } catch (err: any) {
+    req.log.error({ err, email: normalizedEmail }, "Failed to send customer verification OTP email");
+    res.status(502).json({ error: "Unable to send verification email right now. Please try again." });
+    return;
+  }
+
+  const payload = JSON.stringify({
+    email: normalizedEmail,
+    otp: otpCode,
+    expiresAt: Date.now() + 5 * 60 * 1000,
+  });
+
+  res.cookie("customer_otp", payload, {
+    signed: true,
+    httpOnly: true,
+    maxAge: 1000 * 60 * 5,
+    secure: isProduction,
+    sameSite: "lax",
+  });
+
+  res.json({
+    success: true,
+    message: "Verification code sent to email",
+    ...(isProduction ? {} : { otpCode }),
+  });
+});
+
 router.post("/auth/verify-otp", async (req, res): Promise<void> => {
-  const { otp } = req.body;
+  const otpRaw = typeof req.body?.otp === "string" ? req.body.otp.trim() : String(req.body?.otp ?? "").trim();
+  const emailRaw = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+
+  // Customer scan email OTP verification flow
+  if (emailRaw) {
+    const customerOtpPayload = req.signedCookies?.["customer_otp"];
+    if (!customerOtpPayload) {
+      res.status(400).json({ error: "Verification code expired or not requested. Please request a new code." });
+      return;
+    }
+
+    let cPayload: { email: string; otp: string; expiresAt: number };
+    try {
+      cPayload = JSON.parse(customerOtpPayload);
+    } catch {
+      res.status(400).json({ error: "Invalid verification session. Please request a new code." });
+      return;
+    }
+
+    if (Date.now() > cPayload.expiresAt) {
+      res.clearCookie("customer_otp");
+      res.status(400).json({ error: "Verification code has expired. Please request a new code." });
+      return;
+    }
+
+    if (cPayload.email !== emailRaw || cPayload.otp !== otpRaw) {
+      res.status(400).json({ error: "Incorrect OTP code. Please try again." });
+      return;
+    }
+
+    const isProduction = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+    res.clearCookie("customer_otp");
+    res.cookie("customer_email_verified", JSON.stringify({ email: emailRaw, verifiedAt: Date.now() }), {
+      signed: true,
+      httpOnly: true,
+      maxAge: 1000 * 60 * 10,
+      secure: isProduction,
+      sameSite: "lax",
+    });
+    res.json({ success: true, verified: true });
+    return;
+  }
+
+  const otp = otpRaw;
   const tempOtpPayload = req.signedCookies?.["temp_otp"];
 
   if (!tempOtpPayload) {

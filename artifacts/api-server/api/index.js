@@ -66806,6 +66806,49 @@ If you did not make this request, you can safely ignore this email.`,
     console.log(`[SECURITY NOTICE] Password Reset Link for ${to}: >>> ${resetUrl} <<< (Code: ${otpCode})`);
   }
 }
+async function sendUserLoginNotificationEmail(details) {
+  const { transporter, fromAddress, host, port } = getTransporter();
+  const adminRecipient = process.env.ADMIN_NOTIFICATION_EMAIL || "ariontra.team@gmail.com";
+  const timestamp2 = (/* @__PURE__ */ new Date()).toISOString();
+  const mailOptions = {
+    from: fromAddress,
+    to: adminRecipient,
+    subject: `User Login Alert: ${details.username}`,
+    text: [
+      "A user has logged in to TracelyTag.",
+      "",
+      `Username: ${details.username}`,
+      `Email: ${details.email}`,
+      `Role: ${details.role}`,
+      `Company: ${details.companyName || "N/A"}`,
+      `Time (UTC): ${timestamp2}`
+    ].join("\n"),
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 520px; margin: 0 auto; color: #1e293b; background: #ffffff;">
+        <div style="border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 18px;">
+          <h2 style="color: #2563eb; margin: 0; font-size: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag Login Alert</h2>
+          <span style="font-size: 12px; color: #64748b;">A user has verified OTP and signed in</span>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <tr><td style="padding: 6px 0; color: #64748b; width: 120px;">Username</td><td style="padding: 6px 0; font-weight: 600;">${details.username}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Email</td><td style="padding: 6px 0;">${details.email}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Role</td><td style="padding: 6px 0;">${details.role}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Company</td><td style="padding: 6px 0;">${details.companyName || "N/A"}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Time (UTC)</td><td style="padding: 6px 0;">${timestamp2}</td></tr>
+        </table>
+        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0 12px;" />
+        <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">TracelyTag Automated Security Notification</p>
+      </div>
+    `
+  };
+  try {
+    await transporter.verify();
+    await transporter.sendMail(mailOptions);
+    console.log(`[SMTP Mail] Login notification sent to ${adminRecipient} via ${host}:${port}`);
+  } catch (err) {
+    console.warn(`[SMTP Mail Warning] Could not send login notification to ${adminRecipient} via ${host}:${port} (${err.message}).`);
+  }
+}
 
 // src/lib/supermasters.ts
 init_drizzle_orm();
@@ -67020,72 +67063,38 @@ router2.post("/auth/login", async (req, res) => {
     subscriptionExpiresAt = c?.subscriptionExpiresAt ?? null;
   }
   const isProduction2 = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
-  let enableOtpSystem = true;
+  const otpCode = Math.floor(1e5 + Math.random() * 9e5).toString();
+  const otpRecipient = user.role === "super_master" ? SUPERMASTER_OTP_RECIPIENT : user.email;
   try {
-    const rows = await db.select().from(systemConfigsTable);
-    const otpRow = rows.find((r) => r.key === "enableOtpSystem");
-    if (otpRow) {
-      enableOtpSystem = otpRow.value !== "false";
-    }
+    await sendOtpEmail(otpRecipient, otpCode, {
+      purpose: user.role === "super_master" ? "supermaster_login" : "login",
+      requestedByEmail: user.role === "super_master" ? user.email : void 0,
+      throwOnError: isProduction2
+    });
   } catch (err) {
-  }
-  if (user.role === "super_master" || enableOtpSystem) {
-    const otpCode = Math.floor(1e5 + Math.random() * 9e5).toString();
-    const otpRecipient = user.role === "super_master" ? SUPERMASTER_OTP_RECIPIENT : user.email;
-    try {
-      await sendOtpEmail(otpRecipient, otpCode, {
-        purpose: user.role === "super_master" ? "supermaster_login" : "login",
-        requestedByEmail: user.role === "super_master" ? user.email : void 0,
-        throwOnError: isProduction2 && user.role === "super_master"
+    req.log.error({ err, email: otpRecipient }, "Failed to send OTP email");
+    if (isProduction2) {
+      res.status(502).json({
+        error: user.role === "super_master" ? "Unable to send Super Master OTP email to ariontra.team@gmail.com. Check SMTP settings." : "Unable to send login OTP email. Please check your email address or SMTP settings."
       });
-    } catch (err) {
-      req.log.error({ err, email: otpRecipient }, "Failed to send OTP email");
-      if (isProduction2 && user.role === "super_master") {
-        res.status(502).json({ error: "Unable to send Super Master OTP email to ariontra.team@gmail.com. Check SMTP settings." });
-        return;
-      }
+      return;
     }
-    const otpPayload = JSON.stringify({ userId: user.id, otp: otpCode });
-    res.cookie("temp_otp", otpPayload, {
-      signed: true,
-      httpOnly: true,
-      maxAge: 1e3 * 60 * 5,
-      // 5 minutes
-      secure: isProduction2,
-      sameSite: "lax"
-    });
-    res.json({
-      otpRequired: true,
-      userId: user.id,
-      email: otpRecipient,
-      ...isProduction2 ? {} : { otpCode }
-    });
-    return;
   }
-  res.cookie("connect.sid", user.id.toString(), {
+  const otpPayload = JSON.stringify({ userId: user.id, otp: otpCode });
+  res.cookie("temp_otp", otpPayload, {
     signed: true,
     httpOnly: true,
-    maxAge: 1e3 * 60 * 60 * 24 * 7,
-    // 7 days
+    maxAge: 1e3 * 60 * 5,
+    // 5 minutes
     secure: isProduction2,
     sameSite: "lax"
   });
-  res.json(
-    LoginResponse.parse({
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      role: user.role,
-      companyId: user.companyId,
-      companyName,
-      companyUrl,
-      isActive: user.isActive,
-      enabledModules: user.enabledModules,
-      subscriptionPlan,
-      subscriptionStatus,
-      subscriptionExpiresAt
-    })
-  );
+  res.json({
+    otpRequired: true,
+    userId: user.id,
+    email: otpRecipient,
+    ...isProduction2 ? {} : { otpCode }
+  });
 });
 router2.post("/auth/verify-otp", async (req, res) => {
   const { otp } = req.body;
@@ -67108,6 +67117,11 @@ router2.post("/auth/verify-otp", async (req, res) => {
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, payload.userId));
   if (!user) {
     res.status(401).json({ error: "User not found" });
+    return;
+  }
+  if (user.role === "super_master" && !isAllowedSupermasterEmail(user.email)) {
+    res.clearCookie("temp_otp");
+    res.status(403).json({ error: "This account is not authorized for Super Master access." });
     return;
   }
   let companyName = null;
@@ -67139,6 +67153,14 @@ router2.post("/auth/verify-otp", async (req, res) => {
     secure: isProduction2,
     sameSite: "lax"
   });
+  if (user.role !== "super_master") {
+    await sendUserLoginNotificationEmail({
+      username: user.username,
+      email: user.email,
+      role: user.role,
+      companyName
+    });
+  }
   res.json(
     LoginResponse.parse({
       id: user.id,

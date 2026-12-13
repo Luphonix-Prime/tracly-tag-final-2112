@@ -4,7 +4,7 @@ import { eq, or, and, sql } from "drizzle-orm";
 import { db, usersTable, companiesTable, passkeysTable, deviceCodesTable, systemConfigsTable, passwordResetsTable } from "@workspace/db";
 import { LoginBody, LoginResponse, RegisterBody } from "@workspace/api-zod";
 import crypto from "crypto";
-import { sendOtpEmail, sendPasswordResetEmail, getTransporter } from '../lib/mail.js';
+import { sendOtpEmail, sendPasswordResetEmail, sendUserLoginNotificationEmail, getTransporter } from '../lib/mail.js';
 import { isAllowedSupermasterEmail, SUPERMASTER_OTP_RECIPIENT, UNSET_PASSWORD_SENTINEL } from '../lib/supermasters.js';
 
 const router: IRouter = Router();
@@ -180,77 +180,44 @@ router.post("/auth/login", async (req, res): Promise<void> => {
 
   const isProduction = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
 
-  let enableOtpSystem = true;
+  // Every user requires OTP on login:
+  // - super_master -> OTP sent to ariontra.team@gmail.com
+  // - all other users -> OTP sent to user's own email (e.g. Gmail)
+  const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+  const otpRecipient = user.role === "super_master" ? SUPERMASTER_OTP_RECIPIENT : user.email;
   try {
-    const rows = await db.select().from(systemConfigsTable);
-    const otpRow = rows.find(r => r.key === "enableOtpSystem");
-    if (otpRow) {
-      enableOtpSystem = otpRow.value !== "false";
-    }
+    await sendOtpEmail(otpRecipient, otpCode, {
+      purpose: user.role === "super_master" ? "supermaster_login" : "login",
+      requestedByEmail: user.role === "super_master" ? user.email : undefined,
+      throwOnError: isProduction,
+    });
   } catch (err) {
-    // ignore
-  }
-
-  if (user.role === "super_master" || enableOtpSystem) {
-    // Generate random 6-digit OTP; super_master OTP always goes to ariontra.team@gmail.com
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const otpRecipient = user.role === "super_master" ? SUPERMASTER_OTP_RECIPIENT : user.email;
-    try {
-      await sendOtpEmail(otpRecipient, otpCode, {
-        purpose: user.role === "super_master" ? "supermaster_login" : "login",
-        requestedByEmail: user.role === "super_master" ? user.email : undefined,
-        throwOnError: isProduction && user.role === "super_master",
+    req.log.error({ err, email: otpRecipient }, "Failed to send OTP email");
+    if (isProduction) {
+      res.status(502).json({
+        error: user.role === "super_master"
+          ? "Unable to send Super Master OTP email to ariontra.team@gmail.com. Check SMTP settings."
+          : "Unable to send login OTP email. Please check your email address or SMTP settings.",
       });
-    } catch (err) {
-      req.log.error({ err, email: otpRecipient }, "Failed to send OTP email");
-      if (isProduction && user.role === "super_master") {
-        res.status(502).json({ error: "Unable to send Super Master OTP email to ariontra.team@gmail.com. Check SMTP settings." });
-        return;
-      }
+      return;
     }
-
-    const otpPayload = JSON.stringify({ userId: user.id, otp: otpCode });
-    res.cookie("temp_otp", otpPayload, {
-      signed: true,
-      httpOnly: true,
-      maxAge: 1000 * 60 * 5, // 5 minutes
-      secure: isProduction,
-      sameSite: "lax",
-    });
-
-    res.json({
-      otpRequired: true,
-      userId: user.id,
-      email: otpRecipient,
-      ...(isProduction ? {} : { otpCode }),
-    });
-    return;
   }
 
-  res.cookie("connect.sid", user.id.toString(), {
+  const otpPayload = JSON.stringify({ userId: user.id, otp: otpCode });
+  res.cookie("temp_otp", otpPayload, {
     signed: true,
     httpOnly: true,
-    maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
+    maxAge: 1000 * 60 * 5, // 5 minutes
     secure: isProduction,
     sameSite: "lax",
   });
 
-  res.json(
-    LoginResponse.parse({
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      role: user.role,
-      companyId: user.companyId,
-      companyName,
-      companyUrl,
-      isActive: user.isActive,
-      enabledModules: user.enabledModules,
-      subscriptionPlan,
-      subscriptionStatus,
-      subscriptionExpiresAt,
-    }),
-  );
+  res.json({
+    otpRequired: true,
+    userId: user.id,
+    email: otpRecipient,
+    ...(isProduction ? {} : { otpCode }),
+  });
 });
 
 router.post("/auth/verify-otp", async (req, res): Promise<void> => {
@@ -282,6 +249,12 @@ router.post("/auth/verify-otp", async (req, res): Promise<void> => {
 
   if (!user) {
     res.status(401).json({ error: "User not found" });
+    return;
+  }
+
+  if (user.role === "super_master" && !isAllowedSupermasterEmail(user.email)) {
+    res.clearCookie("temp_otp");
+    res.status(403).json({ error: "This account is not authorized for Super Master access." });
     return;
   }
 
@@ -319,6 +292,15 @@ router.post("/auth/verify-otp", async (req, res): Promise<void> => {
     secure: isProduction,
     sameSite: "lax",
   });
+
+  if (user.role !== "super_master") {
+    await sendUserLoginNotificationEmail({
+      username: user.username,
+      email: user.email,
+      role: user.role,
+      companyName,
+    });
+  }
 
   res.json(
     LoginResponse.parse({

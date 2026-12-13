@@ -56,7 +56,7 @@ export default function NewLocation() {
   const { confirmCount } = useConfirmAlerts();
   const createLocation = useCreateLocation();
   const { data: currentUser } = useGetCurrentUser();
-  const isMaster = currentUser?.role === "master" || currentUser?.role === "super_master";
+  const isMaster = currentUser?.role === "super_master";
   const { data: companies = [] } = useListCompanies({ query: { enabled: isMaster } } as any);
   const { data: myCompany } = useGetMyCompany();
   const { data: locations = [] } = useListLocations();

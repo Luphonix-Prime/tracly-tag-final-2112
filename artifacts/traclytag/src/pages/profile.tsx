@@ -49,7 +49,6 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 // ---------- v2 presentation helpers (labels only; no data or permission change) ----------
 const ROLE_NAME: Record<string, string> = {
   super_master: "Super Master",
-  master: "Master",
   admin: "Admin",
   client_admin: "Manager",
   operator: "Operator",

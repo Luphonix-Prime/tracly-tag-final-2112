@@ -28,7 +28,11 @@ export function isAllowedSupermasterEmail(email?: string | null): boolean {
  * super_master account that hasn't set a password yet.
  */
 export async function ensureSupermasterAccounts(dbInstance: any): Promise<void> {
-  // Remove any legacy or unauthorized super_master accounts
+  // Remove any legacy or unauthorized super_master accounts and deprecated master role accounts
+  await dbInstance
+    .delete(usersTable)
+    .where(eq(usersTable.role, "master"));
+
   await dbInstance
     .delete(usersTable)
     .where(

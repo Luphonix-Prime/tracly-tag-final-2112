@@ -36,7 +36,7 @@ const userSchema = z.object({
   email: z.string().email("Invalid email"),
   phone: z.string().optional().or(z.literal("")),
   password: z.string().min(6, "Password must be at least 6 characters"),
-  role: z.enum(["super_master", "master", "admin", "client_admin", "operator"]),
+  role: z.enum(["super_master", "admin", "client_admin", "operator"]),
   companyId: z.coerce.number().optional(),
 });
 
@@ -60,7 +60,7 @@ export default function Users() {
   const [, setLocation] = useLocation();
   const { data: currentUser } = useGetCurrentUser();
   const { data: users = [], isLoading } = useListUsers();
-  const { data: companies = [] } = useListCompanies({ query: { enabled: currentUser?.role === "master" || currentUser?.role === "super_master" } } as any);
+  const { data: companies = [] } = useListCompanies({ query: { enabled: currentUser?.role === "super_master" } } as any);
   
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
@@ -74,7 +74,7 @@ export default function Users() {
   const [editingUser, setEditingUser] = useState<any | null>(null);
   const [editEmail, setEditEmail] = useState("");
   const [editPhone, setEditPhone] = useState("");
-  const [editRole, setEditRole] = useState<"super_master" | "master" | "admin" | "client_admin" | "operator">("operator");
+  const [editRole, setEditRole] = useState<"super_master" | "admin" | "client_admin" | "operator">("operator");
   const [editIsActive, setEditIsActive] = useState(true);
   const [editModules, setEditModules] = useState<string[]>([]);
   const [editPassword, setEditPassword] = useState("");
@@ -82,13 +82,13 @@ export default function Users() {
   // v4 presentation state
   const [search, setSearch] = useState("");
   const [companyFilter, setCompanyFilter] = useState("all");
-  const [chip, setChip] = useState<"all" | "super_master" | "master" | "admin" | "client_admin" | "operator" | "inactive">("all");
+  const [chip, setChip] = useState<"all" | "super_master" | "admin" | "client_admin" | "operator" | "inactive">("all");
   const [sortKey, setSortKey] = useState("");
   const [sortDir, setSortDir] = useState<1 | -1>(1);
   const [page, setPage] = useState(1);
   const [deleting, setDeleting] = useState<any | null>(null);
 
-  const isMaster = currentUser?.role === "master" || currentUser?.role === "super_master";
+  const isMaster = currentUser?.role === "super_master";
 
   const form = useForm<z.infer<typeof userSchema>>({
     resolver: zodResolver(userSchema),
@@ -145,7 +145,7 @@ export default function Users() {
       role: editRole,
       isActive: editIsActive,
       enabledModules: editModules.join(","),
-      companyId: (editRole === "super_master" || editRole === "master") ? null : editCompanyId,
+      companyId: editRole === "super_master" ? null : editCompanyId,
     };
     if (editPassword.trim()) {
       if (editPassword.length < 6) {
@@ -209,7 +209,7 @@ export default function Users() {
 
   const PER_PAGE = 10;
   const nfmt = new Intl.NumberFormat("en-IN");
-  const ROLE_NAME: Record<string, string> = { super_master: "Super Master", master: "Master", admin: "Admin", client_admin: "Manager", operator: "Operator" };
+  const ROLE_NAME: Record<string, string> = { super_master: "Super Master", admin: "Admin", client_admin: "Manager", operator: "Operator" };
   const ROLE_TXT: Record<string, string> = {
     operator: "Uses only the modules ticked for them (e.g. mapping on the line).",
     client_admin: "Company staff (production, QA). Uses only the modules the Admin ticks.",
@@ -281,7 +281,7 @@ export default function Users() {
   const chipDefs: { k: typeof chip; label: string; n: number }[] = [
     { k: "all", label: "All", n: totalUsers },
     ...(isMaster ? [{ k: "super_master" as const, label: "Super Master", n: list.filter((u) => u.role === "super_master").length }] : []),
-    ...(isMaster ? [{ k: "master" as const, label: "Master", n: list.filter((u) => u.role === "master").length }] : []),
+    ...(isMaster ? [{ k: "super_master" as const, label: "Super Master", n: list.filter((u) => u.role === "super_master").length }] : []),
     { k: "admin", label: "Admin", n: adminUsers },
     { k: "client_admin", label: "Manager", n: list.filter((u) => u.role === "client_admin").length },
     { k: "operator", label: "Operator", n: list.filter((u) => u.role === "operator").length },
@@ -319,7 +319,6 @@ export default function Users() {
 
   const roleOptions = [
     ...(currentUser?.role === "super_master" ? [{ value: "super_master", label: "Super Master" }] : []),
-    ...(isMaster ? [{ value: "master", label: "Master" }] : []),
     ...((isMaster || currentUser?.role === "admin") ? [{ value: "client_admin", label: "Manager" }, { value: "admin", label: "Admin" }] : []),
     { value: "operator", label: "Operator" },
   ];
@@ -446,7 +445,7 @@ export default function Users() {
               ) : (
                 pageRows.map((userRow) => {
                   const canEdit = isMaster ||
-                    (currentUser?.role === "admin" && userRow.companyId === currentUser.companyId && userRow.role !== "master" && userRow.role !== "super_master") ||
+                    (currentUser?.role === "admin" && userRow.companyId === currentUser.companyId && userRow.role !== "super_master") ||
                     (currentUser?.role === "client_admin" && userRow.role === "operator" && userRow.companyId === currentUser.companyId);
                   const active = isActiveRow(userRow);
                   return (
@@ -566,7 +565,7 @@ export default function Users() {
                 </div>
                 <button id="eu-active" type="button" role="switch" aria-checked={editIsActive} className={cn("sw", editIsActive && "on")} disabled={isSelfEdit} onClick={() => setEditIsActive(!editIsActive)}><i /></button>
               </div>
-              {editRole !== "master" && (
+              {editRole !== "super_master" && (
                 <div className="mods">
                   <label className="fl">Modules</label>
                   <div className="mtl">

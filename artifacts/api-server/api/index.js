@@ -60399,7 +60399,7 @@ var LoginResponse = objectType({
   "id": numberType(),
   "username": stringType(),
   "email": stringType(),
-  "role": enumType(["super_master", "master", "admin", "client_admin", "operator"]),
+  "role": enumType(["super_master", "admin", "client_admin", "operator"]),
   "companyId": numberType().nullable(),
   "companyName": stringType().nullable(),
   "companyUrl": stringType().nullish(),
@@ -60421,7 +60421,7 @@ var GetCurrentUserResponse = objectType({
   "id": numberType(),
   "username": stringType(),
   "email": stringType(),
-  "role": enumType(["super_master", "master", "admin", "client_admin", "operator"]),
+  "role": enumType(["super_master", "admin", "client_admin", "operator"]),
   "companyId": numberType().nullable(),
   "companyName": stringType().nullable(),
   "companyUrl": stringType().nullish(),
@@ -60565,7 +60565,7 @@ var ListUsersResponseItem = objectType({
   "username": stringType(),
   "email": stringType(),
   "phone": stringType().nullable(),
-  "role": enumType(["super_master", "master", "admin", "client_admin", "operator"]),
+  "role": enumType(["super_master", "admin", "client_admin", "operator"]),
   "companyId": numberType().nullable(),
   "companyName": stringType().nullable(),
   "isActive": booleanType(),
@@ -60578,7 +60578,7 @@ var CreateUserBody = objectType({
   "email": stringType(),
   "phone": stringType().nullish(),
   "password": stringType(),
-  "role": enumType(["super_master", "master", "admin", "client_admin", "operator"]),
+  "role": enumType(["super_master", "admin", "client_admin", "operator"]),
   "companyId": numberType().nullish(),
   "isActive": booleanType().optional(),
   "enabledModules": stringType().optional()
@@ -60592,7 +60592,7 @@ var UpdateUserParams = objectType({
 var UpdateUserBody = objectType({
   "email": stringType().optional(),
   "phone": stringType().nullish(),
-  "role": enumType(["super_master", "master", "admin", "client_admin", "operator"]).optional(),
+  "role": enumType(["super_master", "admin", "client_admin", "operator"]).optional(),
   "isActive": booleanType().optional(),
   "enabledModules": stringType().optional(),
   "password": stringType().optional(),
@@ -60603,7 +60603,7 @@ var UpdateUserResponse = objectType({
   "username": stringType(),
   "email": stringType(),
   "phone": stringType().nullable(),
-  "role": enumType(["super_master", "master", "admin", "client_admin", "operator"]),
+  "role": enumType(["super_master", "admin", "client_admin", "operator"]),
   "companyId": numberType().nullable(),
   "companyName": stringType().nullable(),
   "isActive": booleanType(),
@@ -66824,6 +66824,7 @@ function isAllowedSupermasterEmail(email) {
   );
 }
 async function ensureSupermasterAccounts(dbInstance) {
+  await dbInstance.delete(usersTable).where(eq(usersTable.role, "master"));
   await dbInstance.delete(usersTable).where(
     and(
       eq(usersTable.role, "super_master"),
@@ -67028,7 +67029,7 @@ router2.post("/auth/login", async (req, res) => {
     }
   } catch (err) {
   }
-  if (user.role === "super_master" || enableOtpSystem && user.role !== "master") {
+  if (user.role === "super_master" || enableOtpSystem) {
     const otpCode = Math.floor(1e5 + Math.random() * 9e5).toString();
     const otpRecipient = user.role === "super_master" ? SUPERMASTER_OTP_RECIPIENT : user.email;
     try {
@@ -67944,7 +67945,7 @@ function requireModule(moduleName) {
       res.status(401).json({ error: "Not authenticated" });
       return;
     }
-    if (req.user.role === "master" || req.user.role === "super_master") {
+    if (req.user.role === "super_master") {
       next();
       return;
     }
@@ -68040,12 +68041,12 @@ router3.post("/companies/my-company/regenerate-api-key", async (req, res) => {
 });
 router3.get("/companies", async (req, res) => {
   const rows = await db.select().from(companiesTable).orderBy(desc(companiesTable.createdAt));
-  const filtered = req.user.role === "master" || req.user.role === "super_master" ? rows : rows.filter((c) => c.id === req.user.companyId);
+  const filtered = req.user.role === "super_master" ? rows : rows.filter((c) => c.id === req.user.companyId);
   res.json(filtered);
 });
 router3.post(
   "/companies",
-  requireRole("master", "super_master"),
+  requireRole("super_master"),
   // owner 2026-11-28: admins only edit their own company (an admin could create a company it could never see),
   async (req, res) => {
     const parsed = CreateCompanyBody.safeParse(req.body);
@@ -68102,7 +68103,7 @@ router3.post(
 );
 router3.put(
   "/companies/:id",
-  requireRole("master", "super_master", "admin"),
+  requireRole("super_master", "admin"),
   async (req, res) => {
     const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     const id = parseInt(raw ?? "", 10);
@@ -68110,7 +68111,7 @@ router3.put(
       res.status(400).json({ error: "Invalid id" });
       return;
     }
-    if (req.user.role !== "master" && req.user.role !== "super_master") {
+    if (req.user.role !== "super_master") {
       if (id !== req.user.companyId) {
         res.status(403).json({ error: "Forbidden: Cannot edit companies outside your assigned company" });
         return;
@@ -68153,7 +68154,7 @@ router3.delete(
       res.status(400).json({ error: "Invalid id" });
       return;
     }
-    if (req.user.role !== "master" && req.user.role !== "super_master") {
+    if (req.user.role !== "super_master") {
       if (id !== req.user.companyId) {
         res.status(403).json({ error: "Forbidden: Cannot delete companies outside your assigned company" });
         return;
@@ -68320,7 +68321,7 @@ router4.get("/users", async (req, res) => {
     enabledModules: usersTable.enabledModules,
     createdAt: usersTable.createdAt
   }).from(usersTable).leftJoin(companiesTable, eq(usersTable.companyId, companiesTable.id)).orderBy(desc(usersTable.createdAt));
-  const filtered = req.user.role === "master" || req.user.role === "super_master" ? rows : req.user.companyId ? rows.filter((r) => r.companyId === req.user.companyId) : rows.filter((r) => r.id === req.user.id);
+  const filtered = req.user.role === "super_master" ? rows : req.user.companyId ? rows.filter((r) => r.companyId === req.user.companyId) : rows.filter((r) => r.id === req.user.id);
   res.json(filtered);
 });
 router4.post("/users", async (req, res) => {
@@ -68334,9 +68335,9 @@ router4.post("/users", async (req, res) => {
     return;
   }
   let companyId = parsed.data.companyId ?? null;
-  if (req.user.role !== "master" && req.user.role !== "super_master") {
-    if (parsed.data.role === "master" || parsed.data.role === "super_master") {
-      res.status(403).json({ error: "Forbidden: Cannot create master or super master users" });
+  if (req.user.role !== "super_master") {
+    if (parsed.data.role === "super_master") {
+      res.status(403).json({ error: "Forbidden: Cannot create super master users" });
       return;
     }
     if (!req.user.companyId) {
@@ -68436,7 +68437,7 @@ router4.put("/users/:id", async (req, res) => {
         return;
       }
     }
-    if (req.user.role !== "master" && req.user.role !== "super_master") {
+    if (req.user.role !== "super_master") {
       if (parsed.data.companyId !== void 0 && parsed.data.companyId !== req.user.companyId) {
         res.status(403).json({ error: "Forbidden: Cannot move users to another company" });
         return;
@@ -68446,14 +68447,10 @@ router4.put("/users/:id", async (req, res) => {
         res.status(403).json({ error: "Forbidden: Cannot edit users outside your company" });
         return;
       }
-      if (targetUser.role === "master" || parsed.data.role === "master") {
-        res.status(403).json({ error: "Forbidden: Cannot edit master users or change roles to master" });
-        return;
-      }
     }
     const effectiveRole = parsed.data.role ?? targetUser.role;
     const effectiveCompanyId = parsed.data.companyId !== void 0 ? parsed.data.companyId ?? null : targetUser.companyId;
-    if (effectiveRole !== "master" && effectiveRole !== "super_master") {
+    if (effectiveRole !== "super_master") {
       if (!effectiveCompanyId) {
         res.status(400).json({ error: "Company is required for Admin, Manager, and Operator roles" });
         return;
@@ -68520,14 +68517,10 @@ router4.delete("/users/:id", async (req, res) => {
     res.status(403).json({ error: "Forbidden: Cannot delete super master users" });
     return;
   }
-  if (req.user.role !== "master" && req.user.role !== "super_master") {
+  if (req.user.role !== "super_master") {
     const allowed = req.user.companyId ? targetUser.companyId === req.user.companyId : targetUser.id === req.user.id;
     if (!allowed) {
       res.status(403).json({ error: "Forbidden: Cannot delete users outside your company" });
-      return;
-    }
-    if (targetUser.role === "master") {
-      res.status(403).json({ error: "Forbidden: Cannot delete master users" });
       return;
     }
   }
@@ -68731,7 +68724,7 @@ function parseGs1Code(rawCode) {
 var router5 = (0, import_express5.Router)();
 router5.use("/products", requireAuth, requireModule("products"));
 router5.get("/products", async (req, res) => {
-  const isMaster = req.user.role === "master" || req.user.role === "super_master";
+  const isMaster = req.user.role === "super_master";
   const rows = isMaster ? await db.select({
     product: productsTable,
     companyGstin: companiesTable.gstin,
@@ -68757,8 +68750,8 @@ router5.post("/products", async (req, res) => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  let companyId = req.user.role === "master" || req.user.role === "super_master" ? req.body.companyId || req.query.companyId || null : req.user.companyId;
-  if (!companyId && req.user.role !== "master" && req.user.role !== "super_master") {
+  let companyId = req.user.role === "super_master" ? req.body.companyId || req.query.companyId || null : req.user.companyId;
+  if (!companyId && req.user.role !== "super_master") {
     res.status(403).json({ error: "Forbidden: User has no assigned company context" });
     return;
   }
@@ -68851,7 +68844,7 @@ router5.put("/products/:id", async (req, res) => {
     res.status(404).json({ error: "Product not found" });
     return;
   }
-  if (req.user.role !== "master" && req.user.role !== "super_master") {
+  if (req.user.role !== "super_master") {
     if (!req.user.companyId || targetProduct.companyId !== req.user.companyId) {
       res.status(403).json({ error: "Forbidden: Cannot edit products outside your assigned company" });
       return;
@@ -68913,7 +68906,7 @@ router5.delete("/products/:id", async (req, res) => {
     res.status(404).json({ error: "Product not found" });
     return;
   }
-  if (req.user.role !== "master" && req.user.role !== "super_master") {
+  if (req.user.role !== "super_master") {
     if (!req.user.companyId || targetProduct.companyId !== req.user.companyId) {
       res.status(403).json({ error: "Forbidden: Cannot delete products outside your assigned company" });
       return;
@@ -68930,7 +68923,7 @@ init_drizzle_orm();
 var router6 = (0, import_express6.Router)();
 router6.use("/locations", requireAuth, requireModule("locations"));
 router6.get("/locations", async (req, res) => {
-  const rows = req.user.role === "master" || req.user.role === "super_master" ? await db.select().from(locationsTable).orderBy(desc(locationsTable.createdAt)) : req.user.companyId ? await db.select().from(locationsTable).where(eq(locationsTable.companyId, req.user.companyId)).orderBy(desc(locationsTable.createdAt)) : [];
+  const rows = req.user.role === "super_master" ? await db.select().from(locationsTable).orderBy(desc(locationsTable.createdAt)) : req.user.companyId ? await db.select().from(locationsTable).where(eq(locationsTable.companyId, req.user.companyId)).orderBy(desc(locationsTable.createdAt)) : [];
   res.json(rows);
 });
 router6.post("/locations", async (req, res) => {
@@ -68940,7 +68933,7 @@ router6.post("/locations", async (req, res) => {
     return;
   }
   let companyId = null;
-  if (req.user.role === "master" || req.user.role === "super_master") {
+  if (req.user.role === "super_master") {
     const rawCid = parsed.data.companyId ?? req.body.companyId;
     companyId = rawCid ? Number(rawCid) : null;
     if (!companyId) {
@@ -69004,7 +68997,7 @@ router6.put("/locations/:id", async (req, res) => {
     res.status(404).json({ error: "Location not found" });
     return;
   }
-  if (req.user.role !== "master" && req.user.role !== "super_master") {
+  if (req.user.role !== "super_master") {
     if (!req.user.companyId || targetLocation.companyId !== req.user.companyId) {
       res.status(403).json({ error: "Forbidden: Cannot edit locations outside your assigned company" });
       return;
@@ -69032,7 +69025,7 @@ router6.put("/locations/:id", async (req, res) => {
     address: parsed.data.address,
     gln: parsed.data.gln ?? null
   };
-  if (req.user.role === "master" || req.user.role === "super_master") {
+  if (req.user.role === "super_master") {
     const rawCid = parsed.data.companyId ?? req.body.companyId;
     if (rawCid !== void 0) {
       updateFields.companyId = rawCid ? Number(rawCid) : null;
@@ -69053,7 +69046,7 @@ router6.delete("/locations/:id", async (req, res) => {
     res.status(404).json({ error: "Location not found" });
     return;
   }
-  if (req.user.role !== "master" && req.user.role !== "super_master") {
+  if (req.user.role !== "super_master") {
     if (!req.user.companyId || targetLocation.companyId !== req.user.companyId) {
       res.status(403).json({ error: "Forbidden: Cannot delete locations outside your assigned company" });
       return;
@@ -69072,7 +69065,7 @@ router7.use("/batches", requireAuth, requireModule("batches"));
 router7.get("/batches", async (req, res) => {
   const rawProductId = req.query.productId;
   const productId = typeof rawProductId === "string" ? parseInt(rawProductId, 10) : null;
-  const isMaster = req.user.role === "master" || req.user.role === "super_master";
+  const isMaster = req.user.role === "super_master";
   if (!isMaster && !req.user.companyId) {
     res.json([]);
     return;
@@ -69107,7 +69100,7 @@ router7.post("/batches", async (req, res) => {
     res.status(404).json({ error: "Product not found" });
     return;
   }
-  if (req.user.role !== "master" && req.user.role !== "super_master") {
+  if (req.user.role !== "super_master") {
     if (!req.user.companyId || product.companyId !== req.user.companyId) {
       res.status(403).json({ error: "Forbidden: Cannot create batch for product outside your assigned company" });
       return;
@@ -69607,7 +69600,7 @@ var requireGenerateOrMapCodes = (req, res, next) => {
     res.status(401).json({ error: "Not authenticated" });
     return;
   }
-  if (req.user.role === "master" || req.user.role === "super_master") {
+  if (req.user.role === "super_master") {
     next();
     return;
   }
@@ -69632,7 +69625,7 @@ router8.get("/codes", requireAuth, requireGenerateOrMapCodes, async (req, res) =
     conds.push(eq(codesTable.productId, productId));
   if (createdAt)
     conds.push(eq(codesTable.createdAt, createdAt));
-  if (req.user.role !== "master" && req.user.role !== "super_master") {
+  if (req.user.role !== "super_master") {
     if (!req.user.companyId) {
       res.json([]);
       return;
@@ -69692,7 +69685,7 @@ router8.post("/codes", requireAuth, requireModule("generate_codes"), async (req,
     res.status(404).json({ error: "Batch not found" });
     return;
   }
-  if (req.user.role !== "master" && req.user.role !== "super_master" && batch.companyId !== req.user.companyId) {
+  if (req.user.role !== "super_master" && batch.companyId !== req.user.companyId) {
     res.status(403).json({ error: "Forbidden" });
     return;
   }
@@ -69782,7 +69775,7 @@ router8.get("/codes/scans", requireAuth, requireModule("customer_scan"), async (
       batchNumber: batchesTable.batchNumber,
       batchCreatedAt: batchesTable.createdAt
     }).from(customerScansTable).innerJoin(codesTable, eq(customerScansTable.codeId, codesTable.id)).innerJoin(productsTable, eq(codesTable.productId, productsTable.id)).leftJoin(batchesTable, eq(codesTable.batchId, batchesTable.id)).where(
-      req.user.role === "master" || req.user.role === "super_master" ? void 0 : req.user.companyId ? eq(productsTable.companyId, req.user.companyId) : eq(productsTable.companyId, -1)
+      req.user.role === "super_master" ? void 0 : req.user.companyId ? eq(productsTable.companyId, req.user.companyId) : eq(productsTable.companyId, -1)
     ).orderBy(desc(customerScansTable.id));
     const groupedMap = /* @__PURE__ */ new Map();
     for (const scan of scans) {
@@ -69848,7 +69841,7 @@ init_drizzle_orm();
 var router9 = (0, import_express9.Router)();
 router9.use("/reports", requireAuth);
 function companyScope(user) {
-  return user.role === "master" || user.role === "super_master" ? void 0 : eq(productsTable.companyId, user.companyId);
+  return user.role === "super_master" ? void 0 : eq(productsTable.companyId, user.companyId);
 }
 function dateRangeConds(from, to) {
   const conds = [];
@@ -69868,7 +69861,7 @@ function dateRangeConds(from, to) {
 router9.get("/reports/dashboard", requireModule("dashboard"), async (req, res) => {
   const scope = companyScope(req.user);
   const [productsAgg] = await db.select({ count: count() }).from(productsTable).where(
-    req.user.role === "master" || req.user.role === "super_master" ? void 0 : eq(productsTable.companyId, req.user.companyId)
+    req.user.role === "super_master" ? void 0 : eq(productsTable.companyId, req.user.companyId)
   );
   const [batchesAgg] = await db.select({ count: count() }).from(batchesTable).innerJoin(productsTable, eq(batchesTable.productId, productsTable.id)).where(scope);
   const [codesAgg] = await db.select({
@@ -69877,13 +69870,13 @@ router9.get("/reports/dashboard", requireModule("dashboard"), async (req, res) =
     unmapped: sql`sum(case when ${codesTable.mapped} then 0 else 1 end)`
   }).from(codesTable).innerJoin(productsTable, eq(codesTable.productId, productsTable.id)).where(scope);
   const [locsAgg] = await db.select({ count: count() }).from(locationsTable).where(
-    req.user.role === "master" || req.user.role === "super_master" ? void 0 : eq(locationsTable.companyId, req.user.companyId)
+    req.user.role === "super_master" ? void 0 : eq(locationsTable.companyId, req.user.companyId)
   );
   const [usersAgg] = await db.select({ count: count() }).from(usersTable).where(
-    req.user.role === "master" || req.user.role === "super_master" ? void 0 : eq(usersTable.companyId, req.user.companyId)
+    req.user.role === "super_master" ? void 0 : eq(usersTable.companyId, req.user.companyId)
   );
   const [companiesAgg] = await db.select({ count: count() }).from(companiesTable).where(
-    req.user.role === "master" || req.user.role === "super_master" ? void 0 : req.user.companyId ? eq(companiesTable.id, req.user.companyId) : eq(companiesTable.id, -1)
+    req.user.role === "super_master" ? void 0 : req.user.companyId ? eq(companiesTable.id, req.user.companyId) : eq(companiesTable.id, -1)
   );
   const recent = await db.select({
     id: codesTable.id,
@@ -70076,8 +70069,8 @@ router11.post("/subscription/set", async (req, res) => {
     res.status(401).json({ error: "Not authenticated" });
     return;
   }
-  if (req.user.role !== "master" && req.user.role !== "super_master") {
-    res.status(403).json({ error: "Only the master account can manage subscriptions" });
+  if (req.user.role !== "super_master") {
+    res.status(403).json({ error: "Only the super_master account can manage subscriptions" });
     return;
   }
   const { companyId, plan, durationDays } = req.body;
@@ -70130,7 +70123,7 @@ var marketedBySchema = external_exports.object({
   drugLicenseNo: external_exports.string().optional().or(external_exports.literal(""))
 });
 router12.get("/marketed-by", async (req, res) => {
-  const isMaster = req.user.role === "master" || req.user.role === "super_master";
+  const isMaster = req.user.role === "super_master";
   const userCompanyId = req.user.companyId;
   let query = db.select({
     id: marketedByTable.id,
@@ -70166,7 +70159,7 @@ router12.post("/marketed-by", async (req, res) => {
       res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid input" });
       return;
     }
-    const isMaster = req.user.role === "master" || req.user.role === "super_master";
+    const isMaster = req.user.role === "super_master";
     let targetCompanyId = isMaster ? parsed.data.companyId ?? null : req.user.companyId || parsed.data.companyId || null;
     if (!targetCompanyId && !isMaster) {
       res.status(403).json({ error: "No assigned parent company found for your user account." });
@@ -70214,7 +70207,7 @@ router12.put("/marketed-by/:id", async (req, res) => {
       res.status(404).json({ error: "Record not found" });
       return;
     }
-    const isMaster = req.user.role === "master" || req.user.role === "super_master";
+    const isMaster = req.user.role === "super_master";
     if (!isMaster && existing.companyId && req.user.companyId && existing.companyId !== req.user.companyId) {
       res.status(403).json({ error: "Forbidden: Cannot edit record for another company" });
       return;
@@ -70250,7 +70243,7 @@ router12.delete("/marketed-by/:id", async (req, res) => {
       res.status(404).json({ error: "Record not found" });
       return;
     }
-    const isMaster = req.user.role === "master" || req.user.role === "super_master";
+    const isMaster = req.user.role === "super_master";
     if (!isMaster && existing.companyId && req.user.companyId && existing.companyId !== req.user.companyId) {
       res.status(403).json({ error: "Forbidden: Cannot delete record for another company" });
       return;
@@ -70290,7 +70283,7 @@ async function seedDatabase(dbInstance, seedData) {
         phone: u.phone || null,
         passwordHash,
         role: u.role,
-        companyId: u.role === "super_master" || u.role === "master" ? null : insertedCo.id
+        companyId: u.role === "super_master" ? null : insertedCo.id
       });
     }
     const insertedUsers = usersToInsert.length > 0 ? await dbInstance.insert(usersTable).values(usersToInsert).returning() : [];
@@ -70406,20 +70399,11 @@ async function seedDatabase(dbInstance, seedData) {
     address: "Plot 14, MIDC Industrial Area, Pune, Maharashtra 411019",
     gstin: "27AABCD1234E1Z5"
   }).returning();
-  const masterHash = await bcryptjs_default.hash("master123", 10);
   const adminHash = await bcryptjs_default.hash("admin123", 10);
   const managerHash = await bcryptjs_default.hash("manager123", 10);
   const opHash = await bcryptjs_default.hash("op123", 10);
   await ensureSupermasterAccounts(dbInstance);
   const users = await dbInstance.insert(usersTable).values([
-    {
-      username: "master",
-      email: "master@tracelytag.com",
-      phone: "+91 9000000000",
-      passwordHash: masterHash,
-      role: "master",
-      companyId: null
-    },
     {
       username: "demo_admin",
       email: "admin@demopharma.in",

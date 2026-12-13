@@ -191,7 +191,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     // ignore
   }
 
-  if (user.role === "super_master" || (enableOtpSystem && user.role !== "master")) {
+  if (user.role === "super_master" || enableOtpSystem) {
     // Generate random 6-digit OTP; super_master OTP always goes to ariontra.team@gmail.com
     const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
     const otpRecipient = user.role === "super_master" ? SUPERMASTER_OTP_RECIPIENT : user.email;

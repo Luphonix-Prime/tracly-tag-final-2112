@@ -14,7 +14,7 @@ import { AVAILABLE_MODULES, isBlockedModule } from "@/lib/user-modules";
  * users list the Users page loads (no new API call).
  */
 
-type Role = "super_master" | "master" | "admin" | "client_admin" | "operator";
+type Role = "super_master" | "admin" | "client_admin" | "operator";
 
 const ROLE_TXT: Record<string, string> = {
   operator: "Uses only the modules ticked for them (e.g. mapping on the line).",
@@ -30,7 +30,7 @@ export default function EditUser() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { data: currentUser } = useGetCurrentUser();
-  const isMaster = currentUser?.role === "master" || currentUser?.role === "super_master";
+  const isMaster = currentUser?.role === "super_master";
   const { data: users = [], isLoading } = useListUsers();
   const { data: companies = [] } = useListCompanies({ query: { enabled: isMaster } } as any);
   const updateUser = useUpdateUser();
@@ -65,7 +65,7 @@ export default function EditUser() {
   // Same rule the Users list uses to show the pencil.
   const canEdit = !!editingUser && (
     isMaster ||
-    (currentUser?.role === "admin" && editingUser.companyId === currentUser.companyId && editingUser.role !== "master" && editingUser.role !== "super_master") ||
+    (currentUser?.role === "admin" && editingUser.companyId === currentUser.companyId && editingUser.role !== "super_master") ||
     (currentUser?.role === "client_admin" && editingUser.role === "operator" && editingUser.companyId === currentUser.companyId)
   );
 
@@ -81,7 +81,7 @@ export default function EditUser() {
       role: editRole,
       isActive: editIsActive,
       enabledModules: editModules.join(","),
-      companyId: (editRole === "super_master" || editRole === "master") ? null : editCompanyId,
+      companyId: editRole === "super_master" ? null : editCompanyId,
     };
     if (editPassword.trim()) {
       if (editPassword.length < 6) {
@@ -104,7 +104,6 @@ export default function EditUser() {
 
   const roleOptions = [
     ...(currentUser?.role === "super_master" ? [{ value: "super_master", label: "Super Master" }] : []),
-    ...(isMaster ? [{ value: "master", label: "Master" }] : []),
     ...((isMaster || currentUser?.role === "admin") ? [{ value: "client_admin", label: "Manager" }, { value: "admin", label: "Admin" }] : []),
     { value: "operator", label: "Operator" },
   ];
@@ -207,7 +206,7 @@ export default function EditUser() {
                   </div>
                   <span className="swt"><em className={cn(editIsActive && "on")}>{editIsActive ? "On" : "Off"}</em><button id="eu-active" type="button" role="switch" aria-checked={editIsActive} className={cn("sw", editIsActive && "on")} disabled={isSelfEdit} onClick={() => setEditIsActive(!editIsActive)}><i /></button></span>
                 </div>
-                {editRole !== "master" && (
+                {editRole !== "super_master" && (
                   <div className="mods">
                     <label className="fl">Modules</label>
                     <div className="mtl">

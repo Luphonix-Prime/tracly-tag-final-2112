@@ -35,7 +35,7 @@ export default function Companies() {
   const [copied, setCopied] = useState("");
 
   const isSuper = user?.role === "super_master";
-  const isMasterRole = user?.role === "master" || user?.role === "super_master";
+  const isMasterRole = user?.role === "super_master";
 
   const PER_PAGE = 10;
   const nfmt = new Intl.NumberFormat("en-IN");
@@ -90,7 +90,7 @@ export default function Companies() {
     </th>
   );
 
-  if (user?.role !== "master" && user?.role !== "super_master" && user?.role !== "admin") {
+  if (user?.role !== "super_master" && user?.role !== "admin") {
     return (
       <div className="ari-pg v4 sheet-sc">
         <div className="empty pf-load">

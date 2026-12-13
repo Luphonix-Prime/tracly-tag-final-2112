@@ -615,7 +615,7 @@ const requireGenerateOrMapCodes = (req: any, res: any, next: any) => {
     res.status(401).json({ error: "Not authenticated" });
     return;
   }
-  if (req.user.role === "master" || req.user.role === "super_master") {
+  if (req.user.role === "super_master") {
     next();
     return;
   }
@@ -650,7 +650,7 @@ router.get("/codes", requireAuth, requireGenerateOrMapCodes, async (req, res): P
     conds.push(eq(codesTable.productId, productId));
   if (createdAt)
     conds.push(eq(codesTable.createdAt, createdAt));
-  if (req.user!.role !== "master" && req.user!.role !== "super_master") {
+  if (req.user!.role !== "super_master") {
     if (!req.user!.companyId) {
       res.json([]);
       return;
@@ -733,7 +733,6 @@ router.post("/codes", requireAuth, requireModule("generate_codes"), async (req, 
   }
 
   if (
-    req.user!.role !== "master" &&
     req.user!.role !== "super_master" &&
     batch.companyId !== req.user!.companyId
   ) {
@@ -848,7 +847,7 @@ router.get("/codes/scans", requireAuth, requireModule("customer_scan"), async (r
       .innerJoin(productsTable, eq(codesTable.productId, productsTable.id))
       .leftJoin(batchesTable, eq(codesTable.batchId, batchesTable.id))
       .where(
-        (req.user!.role === "master" || req.user!.role === "super_master")
+        req.user!.role === "super_master"
           ? undefined
           : req.user!.companyId
             ? eq(productsTable.companyId, req.user!.companyId)

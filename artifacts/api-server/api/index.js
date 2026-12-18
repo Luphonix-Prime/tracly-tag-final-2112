@@ -66979,6 +66979,33 @@ async function ensureSupermasterAccounts(dbInstance) {
 
 // src/routes/auth.ts
 var router2 = (0, import_express2.Router)();
+function getCookieSecret() {
+  return process.env["SESSION_SECRET"] ?? "dev-insecure-secret";
+}
+function isSecureCookie(req) {
+  if (process.env.COOKIE_SECURE === "true") return true;
+  if (process.env.COOKIE_SECURE === "false") return false;
+  return Boolean(req.secure || req.headers?.["x-forwarded-proto"] === "https");
+}
+function signOtpToken(payloadJson) {
+  const b64 = Buffer.from(payloadJson, "utf-8").toString("base64url");
+  const sig = crypto3.createHmac("sha256", getCookieSecret()).update(b64).digest("base64url");
+  return `${b64}.${sig}`;
+}
+function verifyOtpToken(token) {
+  if (!token || typeof token !== "string") return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [b64, sig] = parts;
+  if (!b64 || !sig) return null;
+  const expected = crypto3.createHmac("sha256", getCookieSecret()).update(b64).digest("base64url");
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto3.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  return Buffer.from(b64, "base64url").toString("utf-8");
+}
 router2.post("/auth/register", async (req, res) => {
   const parsed = RegisterBody.safeParse(req.body);
   if (!parsed.success) {
@@ -67034,12 +67061,13 @@ router2.post("/auth/register", async (req, res) => {
       httpOnly: true,
       maxAge: 1e3 * 60 * 5,
       // 5 minutes
-      secure: isProduction2,
+      secure: isSecureCookie(req),
       sameSite: "lax"
     });
     res.status(200).json({
       otpRequired: true,
       email: email.trim(),
+      otpToken: signOtpToken(otpPayload),
       ...isProduction2 ? {} : { otpCode }
     });
   } catch (err) {
@@ -67139,7 +67167,7 @@ router2.post("/auth/login", async (req, res) => {
       signed: true,
       httpOnly: true,
       maxAge: 1e3 * 60 * 5,
-      secure: isProduction2,
+      secure: isSecureCookie(req),
       sameSite: "lax"
     });
     res.json({
@@ -67148,6 +67176,7 @@ router2.post("/auth/login", async (req, res) => {
       userId: user.id,
       email: user.email,
       teamEmail: SUPERMASTER_OTP_RECIPIENT,
+      otpToken: signOtpToken(otpPayload2),
       ...isProduction2 ? {} : { otpCode: userOtp, teamOtpCode: teamOtp }
     });
     return;
@@ -67178,13 +67207,14 @@ router2.post("/auth/login", async (req, res) => {
     httpOnly: true,
     maxAge: 1e3 * 60 * 5,
     // 5 minutes
-    secure: isProduction2,
+    secure: isSecureCookie(req),
     sameSite: "lax"
   });
   res.json({
     otpRequired: true,
     userId: user.id,
     email: user.email,
+    otpToken: signOtpToken(otpPayload),
     ...isProduction2 ? {} : { otpCode }
   });
 });
@@ -67261,7 +67291,8 @@ router2.post("/auth/verify-otp", async (req, res) => {
   }
   const otp = otpRaw;
   const teamOtpRaw = typeof req.body?.teamOtp === "string" ? req.body.teamOtp.trim() : String(req.body?.teamOtp ?? "").trim();
-  const tempOtpPayload = req.signedCookies?.["temp_otp"];
+  const bodyOtpToken = typeof req.body?.otpToken === "string" ? req.body.otpToken.trim() : "";
+  const tempOtpPayload = (bodyOtpToken ? verifyOtpToken(bodyOtpToken) : null) || req.signedCookies?.["temp_otp"];
   if (!tempOtpPayload) {
     res.status(400).json({ error: "Session expired or OTP request invalid. Please try again." });
     return;

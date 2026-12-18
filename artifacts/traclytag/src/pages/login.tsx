@@ -98,6 +98,7 @@ export default function Login() {
   const [otpSource, setOtpSource] = useState<"login" | "signup">("login");
   const [dualOtpRequired, setDualOtpRequired] = useState(false);
   const [teamEmail, setTeamEmail] = useState("");
+  const [otpToken, setOtpToken] = useState("");
   const [tempUserId, setTempUserId] = useState<number | null>(null);
   const [userEmail, setUserEmail] = useState("");
   const [simulatedOtp, setSimulatedOtp] = useState("");
@@ -324,6 +325,7 @@ export default function Login() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           otp: enteredOtp,
+          ...(otpToken ? { otpToken } : {}),
           ...(dualOtpRequired ? { teamOtp: enteredTeamOtp } : {}),
         }),
       });
@@ -346,7 +348,11 @@ export default function Login() {
       queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
       handleRedirect();
     } catch (err: any) {
-      toast.error(err.message || "Incorrect OTP code. Please try again.");
+      const msg = err.message || "Incorrect OTP code. Please try again.";
+      if (/expired|invalid.*request|session/i.test(msg)) {
+        setTimer(0);
+      }
+      toast.error(msg);
     } finally {
       setIsVerifyingOtp(false);
     }
@@ -488,6 +494,7 @@ export default function Login() {
           setOtpSource("login");
           setDualOtpRequired(!!data.dualOtpRequired);
           setTeamEmail(data.teamEmail || "");
+          setOtpToken(data.otpToken || "");
           setOtpRequired(true);
           setEnteredOtp("");
           setEnteredTeamOtp("");
@@ -538,6 +545,7 @@ export default function Login() {
           setOtpSource("signup");
           setDualOtpRequired(false);
           setTeamEmail("");
+          setOtpToken(data.otpToken || "");
           setOtpRequired(true);
           setEnteredOtp("");
           setEnteredTeamOtp("");
@@ -1031,6 +1039,7 @@ export default function Login() {
                             onClick={() => {
                               setOtpRequired(false);
                               setDualOtpRequired(false);
+                              setOtpToken("");
                               setEnteredOtp("");
                               setEnteredTeamOtp("");
                             }}

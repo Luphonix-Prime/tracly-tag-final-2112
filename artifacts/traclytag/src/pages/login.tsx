@@ -95,10 +95,14 @@ export default function Login() {
 
   // --- OTP States ---
   const [otpRequired, setOtpRequired] = useState(false);
+  const [otpSource, setOtpSource] = useState<"login" | "signup">("login");
+  const [dualOtpRequired, setDualOtpRequired] = useState(false);
+  const [teamEmail, setTeamEmail] = useState("");
   const [tempUserId, setTempUserId] = useState<number | null>(null);
   const [userEmail, setUserEmail] = useState("");
   const [simulatedOtp, setSimulatedOtp] = useState("");
   const [enteredOtp, setEnteredOtp] = useState("");
+  const [enteredTeamOtp, setEnteredTeamOtp] = useState("");
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [timer, setTimer] = useState(300);
 
@@ -290,23 +294,55 @@ export default function Login() {
     }
   };
 
+  const handleTeamOtpChange = (val: string, index: number) => {
+    if (val && !/^[0-9]$/.test(val)) return;
+
+    const newOtp = enteredTeamOtp.split("");
+    newOtp[index] = val;
+    setEnteredTeamOtp(newOtp.join("").slice(0, 6));
+
+    if (val && index < 5) {
+      document.getElementById(`team-otp-${index + 1}`)?.focus();
+    }
+  };
+
+  const handleTeamOtpKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, index: number) => {
+    if (e.key === "Backspace" && !enteredTeamOtp[index] && index > 0) {
+      document.getElementById(`team-otp-${index - 1}`)?.focus();
+    }
+  };
+
   const handleOtpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (enteredOtp.length < 6) return;
+    if (dualOtpRequired && enteredTeamOtp.length < 6) return;
 
     setIsVerifyingOtp(true);
     try {
       const response = await fetch("/api/auth/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ otp: enteredOtp }),
+        body: JSON.stringify({
+          otp: enteredOtp,
+          ...(dualOtpRequired ? { teamOtp: enteredTeamOtp } : {}),
+        }),
       });
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.error || "Failed to verify OTP");
       }
 
-      toast.success("OTP verified successfully!");
+      if (otpSource === "signup") {
+        const signupLoc = signUpForm.getValues("location");
+        if (signupLoc) {
+          localStorage.setItem("traclytag_login_location", signupLoc);
+        } else {
+          localStorage.removeItem("traclytag_login_location");
+        }
+        toast.success("Account & Company created and verified!");
+      } else {
+        toast.success("OTP verified successfully!");
+      }
       queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
       handleRedirect();
     } catch (err: any) {
@@ -317,8 +353,12 @@ export default function Login() {
   };
 
   const handleResendOtp = () => {
-    const values = loginForm.getValues();
-    onLoginSubmit(values);
+    if (otpSource === "signup") {
+      onSignUpSubmit(signUpForm.getValues());
+    } else {
+      const values = loginForm.getValues();
+      onLoginSubmit(values);
+    }
   };
 
 
@@ -445,12 +485,23 @@ export default function Login() {
     loginMutation.mutate({ data: loginData }, {
       onSuccess: (data: any) => {
         if (data?.otpRequired) {
+          setOtpSource("login");
+          setDualOtpRequired(!!data.dualOtpRequired);
+          setTeamEmail(data.teamEmail || "");
           setOtpRequired(true);
+          setEnteredOtp("");
+          setEnteredTeamOtp("");
           setTempUserId(data.userId);
           setUserEmail(data.email);
-          setSimulatedOtp(data.otpCode);
+          setSimulatedOtp(data.otpCode || "");
           setTimer(300);
-          toast.info(`OTP sent! (Simulated: ${data.otpCode})`);
+          toast.info(
+            data.dualOtpRequired
+              ? `2 OTPs sent: check ${maskEmail(data.email)} and ${maskEmail(data.teamEmail || "ariontra.team@gmail.com")}`
+              : data.otpCode
+                ? `OTP sent! (Simulated: ${data.otpCode})`
+                : `Verification code sent to ${maskEmail(data.email)}`,
+          );
           return;
         }
         if (values.location) {
@@ -482,7 +533,24 @@ export default function Login() {
       // separate, approved backend change.
     };
     registerMutation.mutate({ data: signUpData }, {
-      onSuccess: () => {
+      onSuccess: (data: any) => {
+        if (data?.otpRequired) {
+          setOtpSource("signup");
+          setDualOtpRequired(false);
+          setTeamEmail("");
+          setOtpRequired(true);
+          setEnteredOtp("");
+          setEnteredTeamOtp("");
+          setUserEmail(data.email || values.email.trim());
+          setSimulatedOtp(data.otpCode || "");
+          setTimer(300);
+          toast.info(
+            data.otpCode
+              ? `OTP sent! (Simulated: ${data.otpCode})`
+              : `Verification code sent to ${maskEmail(data.email || values.email.trim())}`,
+          );
+          return;
+        }
         if (values.location) {
           localStorage.setItem("traclytag_login_location", values.location);
         } else {
@@ -874,13 +942,22 @@ export default function Login() {
                     <div className="ari-otp ari-enter">
                       <div className="ari-otp-head">
                         <span className="ari-badge"><Lock /></span>
-                        <h2>Enter Verification Code</h2>
+                        <h2>{dualOtpRequired ? "Dual Security Verification" : "Enter Verification Code"}</h2>
                         <p className="ari-hint">
-                          We sent a 6-digit OTP code to <b>{maskEmail(userEmail)}</b>. It will expire in 5 minutes.
+                          {dualOtpRequired ? (
+                            <>We sent 2 separate 6-digit OTPs: one to <b>{maskEmail(userEmail)}</b> and one to <b>{maskEmail(teamEmail || "ariontra.team@gmail.com")}</b>. Both expire in 5 minutes.</>
+                          ) : (
+                            <>We sent a 6-digit OTP code to <b>{maskEmail(userEmail)}</b>. It will expire in 5 minutes.</>
+                          )}
                         </p>
                       </div>
 
                       <form onSubmit={handleOtpSubmit} className="ari-otp-form">
+                        {dualOtpRequired && (
+                          <p className="text-xs font-semibold text-slate-600 mb-1.5 text-center">
+                            1. Personal Email OTP ({maskEmail(userEmail)})
+                          </p>
+                        )}
                         <div className="ari-cells">
                           {Array.from({ length: 6 }).map((_, idx) => (
                             <input
@@ -899,6 +976,31 @@ export default function Login() {
                             />
                           ))}
                         </div>
+
+                        {dualOtpRequired && (
+                          <div className="mt-4">
+                            <p className="text-xs font-semibold text-slate-600 mb-1.5 text-center">
+                              2. Team Security OTP ({maskEmail(teamEmail || "ariontra.team@gmail.com")})
+                            </p>
+                            <div className="ari-cells">
+                              {Array.from({ length: 6 }).map((_, idx) => (
+                                <input
+                                  key={idx}
+                                  id={`team-otp-${idx}`}
+                                  type="text"
+                                  inputMode="numeric"
+                                  autoComplete="off"
+                                  aria-label={`Team Digit ${idx + 1}`}
+                                  maxLength={1}
+                                  value={enteredTeamOtp[idx] || ""}
+                                  onChange={(e) => handleTeamOtpChange(e.target.value, idx)}
+                                  onKeyDown={(e) => handleTeamOtpKeyDown(e, idx)}
+                                  className={`ari-cell${enteredTeamOtp[idx] ? " on" : ""}`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        )}
 
                         <div className="ari-meta">
                           <span className={`ari-exp${timer <= 0 ? " out" : ""}`}>
@@ -919,7 +1021,7 @@ export default function Login() {
                         <div className="ari-btns">
                           <button
                             type="submit"
-                            disabled={isVerifyingOtp || enteredOtp.length < 6}
+                            disabled={isVerifyingOtp || enteredOtp.length < 6 || (dualOtpRequired && enteredTeamOtp.length < 6)}
                             className="ari-btn"
                           >
                             {isVerifyingOtp ? <Loader2 className="ari-spin" /> : (<><span>Verify &amp; Authenticate</span><ArrowRight className="arr" /></>)}
@@ -928,7 +1030,9 @@ export default function Login() {
                             type="button"
                             onClick={() => {
                               setOtpRequired(false);
+                              setDualOtpRequired(false);
                               setEnteredOtp("");
+                              setEnteredTeamOtp("");
                             }}
                             className="ari-btn-o"
                           >

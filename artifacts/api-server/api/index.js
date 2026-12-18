@@ -66714,9 +66714,10 @@ async function sendOtpEmail(to, otpCode, options = {}) {
   const { transporter, fromAddress, host, port } = getTransporter();
   const isSupermasterLogin = options.purpose === "supermaster_login";
   const isCustomerScan = options.purpose === "customer_scan";
-  const subject = isCustomerScan ? "Your Product Verification Code (OTP)" : isSupermasterLogin ? `Super Master Login OTP${options.requestedByEmail ? ` (${options.requestedByEmail})` : ""}` : "Your TracelyTag One-Time Password (OTP)";
-  const intro = isCustomerScan ? "Enter the 6-digit verification code below to confirm your email for product authenticity verification:" : isSupermasterLogin ? `A Super Master sign-in request was initiated${options.requestedByEmail ? ` by <strong>${options.requestedByEmail}</strong>` : ""}. Enter the 6-digit OTP below to authorize Super Master access:` : "A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:";
-  const headerLabel = isCustomerScan ? "Verification" : isSupermasterLogin ? "Super Master Auth" : "Authentication";
+  const isSignup = options.purpose === "signup";
+  const subject = isCustomerScan ? "Your Product Verification Code (OTP)" : isSignup ? "Verify Your TracelyTag Account (OTP)" : isSupermasterLogin ? `Super Master Team Security OTP${options.requestedByEmail ? ` (${options.requestedByEmail})` : ""}` : "Your TracelyTag One-Time Password (OTP)";
+  const intro = isCustomerScan ? "Enter the 6-digit verification code below to confirm your email for product authenticity verification:" : isSignup ? "Thank you for registering with TracelyTag. Enter the 6-digit verification code below to verify your email and create your account:" : isSupermasterLogin ? `A Super Master sign-in request was initiated${options.requestedByEmail ? ` by <strong>${options.requestedByEmail}</strong>` : ""}. Enter this 6-digit Team Security OTP along with their personal email OTP to authorize Super Master access:` : "A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:";
+  const headerLabel = isCustomerScan ? "Verification" : isSignup ? "Account Verification" : isSupermasterLogin ? "Super Master Team Auth" : "Authentication";
   const mailOptions = {
     from: fromAddress,
     to,
@@ -66850,6 +66851,53 @@ async function sendUserLoginNotificationEmail(details) {
     console.warn(`[SMTP Mail Warning] Could not send login notification to ${adminRecipient} via ${host}:${port} (${err.message}).`);
   }
 }
+async function sendNewUserNotificationEmail(details) {
+  const { transporter, fromAddress, host, port } = getTransporter();
+  const adminRecipient = process.env.ADMIN_NOTIFICATION_EMAIL || "ariontra.team@gmail.com";
+  const timestamp2 = (/* @__PURE__ */ new Date()).toISOString();
+  const mailOptions = {
+    from: fromAddress,
+    to: adminRecipient,
+    subject: `New User Registered & Logged In: ${details.username}`,
+    text: [
+      "A new user has verified OTP, created an account, and logged in to TracelyTag.",
+      "",
+      `Username: ${details.username}`,
+      `Email: ${details.email}`,
+      `Phone: ${details.phone || "N/A"}`,
+      `Role: ${details.role}`,
+      `Company: ${details.companyName || "N/A"}`,
+      `Company Email: ${details.companyEmail || "N/A"}`,
+      `Time (UTC): ${timestamp2}`
+    ].join("\n"),
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 540px; margin: 0 auto; color: #1e293b; background: #ffffff;">
+        <div style="border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 18px;">
+          <h2 style="color: #2563eb; margin: 0; font-size: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag New User Alert</h2>
+          <span style="font-size: 12px; color: #64748b;">A new user has verified OTP and created an account</span>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <tr><td style="padding: 6px 0; color: #64748b; width: 140px;">Username</td><td style="padding: 6px 0; font-weight: 600;">${details.username}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Email</td><td style="padding: 6px 0;">${details.email}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Phone</td><td style="padding: 6px 0;">${details.phone || "N/A"}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Role</td><td style="padding: 6px 0;">${details.role}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Company</td><td style="padding: 6px 0; font-weight: 600;">${details.companyName || "N/A"}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Company Email</td><td style="padding: 6px 0;">${details.companyEmail || "N/A"}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Time (UTC)</td><td style="padding: 6px 0;">${timestamp2}</td></tr>
+        </table>
+        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0 12px;" />
+        <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">TracelyTag Automated Notification</p>
+      </div>
+    `
+  };
+  try {
+    await transporter.verify();
+    await transporter.sendMail(mailOptions);
+    console.log(`[SMTP Mail] New user notification sent to ${adminRecipient} via ${host}:${port}`);
+  } catch (err) {
+    console.warn(`[SMTP Mail Warning] Could not send new user notification to ${adminRecipient} via ${host}:${port} (${err.message}).`);
+  }
+}
 
 // src/lib/supermasters.ts
 init_drizzle_orm();
@@ -66957,53 +67005,43 @@ router2.post("/auth/register", async (req, res) => {
     return;
   }
   try {
-    const [company] = await db.insert(companiesTable).values({
-      name: companyName,
-      email: companyEmail,
-      address: companyWebsiteUrl,
-      gstin: null
-    }).returning();
-    if (!company) {
-      throw new Error("Failed to create company");
-    }
     const passwordHash = await bcryptjs_default.hash(password, 10);
-    const [user] = await db.insert(usersTable).values({
-      username,
-      email,
-      phone: phone ?? null,
-      passwordHash,
-      role: "admin",
-      // owner decision 2026-11-28: the person who signs up owns the company (was "client_admin" = Manager)
-      companyId: company.id
-    }).returning();
-    if (!user) {
-      throw new Error("Failed to create user");
-    }
     const isProduction2 = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
-    res.cookie("connect.sid", user.id.toString(), {
+    const otpCode = Math.floor(1e5 + Math.random() * 9e5).toString();
+    try {
+      await sendOtpEmail(email.trim(), otpCode, { purpose: "signup", throwOnError: isProduction2 });
+    } catch (mailErr) {
+      req.log.error({ err: mailErr, email: email.trim() }, "Failed to send signup OTP email");
+      res.status(502).json({ error: "Unable to send verification email right now. Please check email address or SMTP settings." });
+      return;
+    }
+    const otpPayload = JSON.stringify({
+      type: "signup",
+      otp: otpCode,
+      expiresAt: Date.now() + 5 * 60 * 1e3,
+      registration: {
+        username: username.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        passwordHash,
+        companyName: companyName.trim(),
+        companyEmail: companyEmail.trim(),
+        companyWebsiteUrl: companyWebsiteUrl.trim()
+      }
+    });
+    res.cookie("temp_otp", otpPayload, {
       signed: true,
       httpOnly: true,
-      maxAge: 1e3 * 60 * 60 * 24 * 7,
-      // 7 days
+      maxAge: 1e3 * 60 * 5,
+      // 5 minutes
       secure: isProduction2,
       sameSite: "lax"
     });
-    res.status(201).json(
-      LoginResponse.parse({
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        role: user.role,
-        companyId: user.companyId,
-        companyName: company.name,
-        companyUrl: company.companyUrl ?? null,
-        isActive: user.isActive,
-        enabledModules: user.enabledModules,
-        subscriptionPlan: company.subscriptionPlan,
-        subscriptionStatus: company.subscriptionStatus,
-        subscriptionExpiresAt: company.subscriptionExpiresAt
-      })
-    );
+    res.status(200).json({
+      otpRequired: true,
+      email: email.trim(),
+      ...isProduction2 ? {} : { otpCode }
+    });
   } catch (err) {
     req.log.error({ err }, "Registration failed");
     res.status(400).json({ error: "Registration failed. Please try again." });
@@ -67064,24 +67102,77 @@ router2.post("/auth/login", async (req, res) => {
     subscriptionExpiresAt = c?.subscriptionExpiresAt ?? null;
   }
   const isProduction2 = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+  if (user.role === "super_master") {
+    const userOtp = Math.floor(1e5 + Math.random() * 9e5).toString();
+    let teamOtp = Math.floor(1e5 + Math.random() * 9e5).toString();
+    if (teamOtp === userOtp) {
+      teamOtp = String((parseInt(teamOtp, 10) + 1) % 9e5 + 1e5);
+    }
+    try {
+      await sendOtpEmail(user.email, userOtp, {
+        purpose: "login",
+        throwOnError: isProduction2
+      });
+      await sendOtpEmail(SUPERMASTER_OTP_RECIPIENT, teamOtp, {
+        purpose: "supermaster_login",
+        requestedByEmail: user.email,
+        throwOnError: isProduction2
+      });
+    } catch (err) {
+      req.log.error({ err, email: user.email }, "Failed to send dual Super Master OTP emails");
+      if (isProduction2) {
+        res.status(502).json({
+          error: "Unable to send both Super Master OTP emails (personal email & ariontra.team@gmail.com). Check SMTP settings."
+        });
+        return;
+      }
+    }
+    const otpPayload2 = JSON.stringify({
+      type: "login",
+      dualOtpRequired: true,
+      userId: user.id,
+      userOtp,
+      teamOtp,
+      expiresAt: Date.now() + 5 * 60 * 1e3
+    });
+    res.cookie("temp_otp", otpPayload2, {
+      signed: true,
+      httpOnly: true,
+      maxAge: 1e3 * 60 * 5,
+      secure: isProduction2,
+      sameSite: "lax"
+    });
+    res.json({
+      otpRequired: true,
+      dualOtpRequired: true,
+      userId: user.id,
+      email: user.email,
+      teamEmail: SUPERMASTER_OTP_RECIPIENT,
+      ...isProduction2 ? {} : { otpCode: userOtp, teamOtpCode: teamOtp }
+    });
+    return;
+  }
   const otpCode = Math.floor(1e5 + Math.random() * 9e5).toString();
-  const otpRecipient = user.role === "super_master" ? SUPERMASTER_OTP_RECIPIENT : user.email;
   try {
-    await sendOtpEmail(otpRecipient, otpCode, {
-      purpose: user.role === "super_master" ? "supermaster_login" : "login",
-      requestedByEmail: user.role === "super_master" ? user.email : void 0,
+    await sendOtpEmail(user.email, otpCode, {
+      purpose: "login",
       throwOnError: isProduction2
     });
   } catch (err) {
-    req.log.error({ err, email: otpRecipient }, "Failed to send OTP email");
+    req.log.error({ err, email: user.email }, "Failed to send OTP email");
     if (isProduction2) {
       res.status(502).json({
-        error: user.role === "super_master" ? "Unable to send Super Master OTP email to ariontra.team@gmail.com. Check SMTP settings." : "Unable to send login OTP email. Please check your email address or SMTP settings."
+        error: "Unable to send login OTP email. Please check your email address or SMTP settings."
       });
       return;
     }
   }
-  const otpPayload = JSON.stringify({ userId: user.id, otp: otpCode });
+  const otpPayload = JSON.stringify({
+    type: "login",
+    userId: user.id,
+    otp: otpCode,
+    expiresAt: Date.now() + 5 * 60 * 1e3
+  });
   res.cookie("temp_otp", otpPayload, {
     signed: true,
     httpOnly: true,
@@ -67093,7 +67184,7 @@ router2.post("/auth/login", async (req, res) => {
   res.json({
     otpRequired: true,
     userId: user.id,
-    email: otpRecipient,
+    email: user.email,
     ...isProduction2 ? {} : { otpCode }
   });
 });
@@ -67169,20 +67260,109 @@ router2.post("/auth/verify-otp", async (req, res) => {
     return;
   }
   const otp = otpRaw;
+  const teamOtpRaw = typeof req.body?.teamOtp === "string" ? req.body.teamOtp.trim() : String(req.body?.teamOtp ?? "").trim();
   const tempOtpPayload = req.signedCookies?.["temp_otp"];
   if (!tempOtpPayload) {
-    res.status(400).json({ error: "Session expired or OTP request invalid. Please log in again." });
+    res.status(400).json({ error: "Session expired or OTP request invalid. Please try again." });
     return;
   }
   let payload;
   try {
     payload = JSON.parse(tempOtpPayload);
   } catch (e) {
-    res.status(400).json({ error: "Invalid session payload. Please log in again." });
+    res.status(400).json({ error: "Invalid session payload. Please try again." });
     return;
   }
-  if (payload.otp !== otp) {
+  if (payload.expiresAt && Date.now() > payload.expiresAt) {
+    res.clearCookie("temp_otp");
+    res.status(400).json({ error: "Verification code has expired. Please request a new code." });
+    return;
+  }
+  if (payload.type === "signup" && payload.registration) {
+    if (payload.otp !== otp) {
+      res.status(400).json({ error: "Incorrect OTP code. Please try again." });
+      return;
+    }
+    const reg = payload.registration;
+    const [existingUser] = await db.select().from(usersTable).where(
+      or(
+        sql`lower(${usersTable.username}) = ${reg.username.toLowerCase()}`,
+        sql`lower(${usersTable.email}) = ${reg.email.toLowerCase()}`
+      )
+    );
+    if (existingUser) {
+      res.clearCookie("temp_otp");
+      res.status(400).json({ error: "Username or email already exists." });
+      return;
+    }
+    const [company] = await db.insert(companiesTable).values({
+      name: reg.companyName,
+      email: reg.companyEmail,
+      address: reg.companyWebsiteUrl,
+      gstin: null
+    }).returning();
+    if (!company) {
+      res.status(500).json({ error: "Failed to create company" });
+      return;
+    }
+    const [newUser] = await db.insert(usersTable).values({
+      username: reg.username,
+      email: reg.email,
+      phone: reg.phone ?? null,
+      passwordHash: reg.passwordHash,
+      role: "admin",
+      companyId: company.id
+    }).returning();
+    if (!newUser) {
+      res.status(500).json({ error: "Failed to create user" });
+      return;
+    }
+    const isProduction3 = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+    res.clearCookie("temp_otp");
+    res.cookie("connect.sid", newUser.id.toString(), {
+      signed: true,
+      httpOnly: true,
+      maxAge: 1e3 * 60 * 60 * 24 * 7,
+      secure: isProduction3,
+      sameSite: "lax"
+    });
+    await sendNewUserNotificationEmail({
+      username: newUser.username,
+      email: newUser.email,
+      phone: newUser.phone,
+      companyName: company.name,
+      companyEmail: company.email,
+      role: newUser.role
+    });
+    res.json(
+      LoginResponse.parse({
+        id: newUser.id,
+        username: newUser.username,
+        email: newUser.email,
+        role: newUser.role,
+        companyId: newUser.companyId,
+        companyName: company.name,
+        companyUrl: company.companyUrl ?? null,
+        isActive: newUser.isActive,
+        enabledModules: newUser.enabledModules,
+        subscriptionPlan: company.subscriptionPlan,
+        subscriptionStatus: company.subscriptionStatus,
+        subscriptionExpiresAt: company.subscriptionExpiresAt
+      })
+    );
+    return;
+  }
+  if (payload.dualOtpRequired) {
+    if (!otp || !teamOtpRaw || payload.userOtp !== otp || payload.teamOtp !== teamOtpRaw) {
+      res.status(400).json({ error: "Both your personal email OTP and the ariontra.team@gmail.com OTP are required and must match." });
+      return;
+    }
+  } else if (payload.otp !== otp) {
     res.status(400).json({ error: "Incorrect OTP code. Please try again." });
+    return;
+  }
+  if (!payload.userId) {
+    res.status(400).json({ error: "Invalid session payload. Please log in again." });
     return;
   }
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, payload.userId));

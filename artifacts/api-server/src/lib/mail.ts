@@ -54,7 +54,7 @@ export async function verifySmtpStartup(): Promise<void> {
 }
 
 export interface SendOtpOptions {
-  purpose?: "login" | "supermaster_login" | "customer_scan";
+  purpose?: "login" | "supermaster_login" | "customer_scan" | "signup";
   requestedByEmail?: string;
   throwOnError?: boolean;
 }
@@ -63,22 +63,29 @@ export async function sendOtpEmail(to: string, otpCode: string, options: SendOtp
   const { transporter, fromAddress, host, port } = getTransporter();
   const isSupermasterLogin = options.purpose === "supermaster_login";
   const isCustomerScan = options.purpose === "customer_scan";
+  const isSignup = options.purpose === "signup";
 
   const subject = isCustomerScan
     ? "Your Product Verification Code (OTP)"
-    : isSupermasterLogin
-      ? `Super Master Login OTP${options.requestedByEmail ? ` (${options.requestedByEmail})` : ""}`
-      : "Your TracelyTag One-Time Password (OTP)";
+    : isSignup
+      ? "Verify Your TracelyTag Account (OTP)"
+      : isSupermasterLogin
+        ? `Super Master Team Security OTP${options.requestedByEmail ? ` (${options.requestedByEmail})` : ""}`
+        : "Your TracelyTag One-Time Password (OTP)";
   const intro = isCustomerScan
     ? "Enter the 6-digit verification code below to confirm your email for product authenticity verification:"
-    : isSupermasterLogin
-      ? `A Super Master sign-in request was initiated${options.requestedByEmail ? ` by <strong>${options.requestedByEmail}</strong>` : ""}. Enter the 6-digit OTP below to authorize Super Master access:`
-      : "A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:";
+    : isSignup
+      ? "Thank you for registering with TracelyTag. Enter the 6-digit verification code below to verify your email and create your account:"
+      : isSupermasterLogin
+        ? `A Super Master sign-in request was initiated${options.requestedByEmail ? ` by <strong>${options.requestedByEmail}</strong>` : ""}. Enter this 6-digit Team Security OTP along with their personal email OTP to authorize Super Master access:`
+        : "A sign-in request was received for your TracelyTag account. Enter the one-time verification code below to authorize your session:";
   const headerLabel = isCustomerScan
     ? "Verification"
-    : isSupermasterLogin
-      ? "Super Master Auth"
-      : "Authentication";
+    : isSignup
+      ? "Account Verification"
+      : isSupermasterLogin
+        ? "Super Master Team Auth"
+        : "Authentication";
 
   const mailOptions = {
     from: fromAddress,
@@ -223,5 +230,64 @@ export async function sendUserLoginNotificationEmail(details: UserLoginNotificat
     console.log(`[SMTP Mail] Login notification sent to ${adminRecipient} via ${host}:${port}`);
   } catch (err: any) {
     console.warn(`[SMTP Mail Warning] Could not send login notification to ${adminRecipient} via ${host}:${port} (${err.message}).`);
+  }
+}
+
+export interface NewUserNotificationDetails {
+  username: string;
+  email: string;
+  phone?: string | null;
+  companyName?: string | null;
+  companyEmail?: string | null;
+  role: string;
+}
+
+export async function sendNewUserNotificationEmail(details: NewUserNotificationDetails): Promise<void> {
+  const { transporter, fromAddress, host, port } = getTransporter();
+  const adminRecipient = process.env.ADMIN_NOTIFICATION_EMAIL || "ariontra.team@gmail.com";
+  const timestamp = new Date().toISOString();
+
+  const mailOptions = {
+    from: fromAddress,
+    to: adminRecipient,
+    subject: `New User Registered & Logged In: ${details.username}`,
+    text: [
+      "A new user has verified OTP, created an account, and logged in to TracelyTag.",
+      "",
+      `Username: ${details.username}`,
+      `Email: ${details.email}`,
+      `Phone: ${details.phone || "N/A"}`,
+      `Role: ${details.role}`,
+      `Company: ${details.companyName || "N/A"}`,
+      `Company Email: ${details.companyEmail || "N/A"}`,
+      `Time (UTC): ${timestamp}`,
+    ].join("\n"),
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 540px; margin: 0 auto; color: #1e293b; background: #ffffff;">
+        <div style="border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 18px;">
+          <h2 style="color: #2563eb; margin: 0; font-size: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">TracelyTag New User Alert</h2>
+          <span style="font-size: 12px; color: #64748b;">A new user has verified OTP and created an account</span>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <tr><td style="padding: 6px 0; color: #64748b; width: 140px;">Username</td><td style="padding: 6px 0; font-weight: 600;">${details.username}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Email</td><td style="padding: 6px 0;">${details.email}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Phone</td><td style="padding: 6px 0;">${details.phone || "N/A"}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Role</td><td style="padding: 6px 0;">${details.role}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Company</td><td style="padding: 6px 0; font-weight: 600;">${details.companyName || "N/A"}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Company Email</td><td style="padding: 6px 0;">${details.companyEmail || "N/A"}</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Time (UTC)</td><td style="padding: 6px 0;">${timestamp}</td></tr>
+        </table>
+        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0 12px;" />
+        <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">TracelyTag Automated Notification</p>
+      </div>
+    `,
+  };
+
+  try {
+    await transporter.verify();
+    await transporter.sendMail(mailOptions);
+    console.log(`[SMTP Mail] New user notification sent to ${adminRecipient} via ${host}:${port}`);
+  } catch (err: any) {
+    console.warn(`[SMTP Mail Warning] Could not send new user notification to ${adminRecipient} via ${host}:${port} (${err.message}).`);
   }
 }

@@ -331,12 +331,14 @@ pipeline {
                         kubectl patch deployment tracelytag-frontend -n "${env.NAMESPACE}" -p '{"spec":{"template":{"spec":{"containers":[{"name":"frontend","imagePullPolicy":"Always"}]}}}}' || true
                     """
 
-                    echo "[*] Step 4: Applying Ingress, HPA, and Scheduled Maintenance Jobs..."
+                    echo "[*] Step 4: Applying TLS Issuer, Ingress, HPA, and Scheduled Maintenance Jobs..."
                     sh """
+                        kubectl apply -f "${env.K8S_DIR}/06b-cert-issuer.yaml" || echo "[INFO] cert-manager CRDs not installed yet; skipping ClusterIssuer apply."
                         kubectl apply -f "${env.K8S_DIR}/06-ingress.yaml"
                         kubectl apply -f "${env.K8S_DIR}/07-hpa.yaml"
                         kubectl apply -f "${env.K8S_DIR}/08-cronjob-db-backup.yaml"
                         kubectl apply -f "${env.K8S_DIR}/09-job-db-verify.yaml"
+                        kubectl apply -f "${env.K8S_DIR}/10-cronjob-ssl-check.yaml"
                     """
                 }
             }
